@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap" rel="stylesheet">
 <style>
 :root{--gold:#e9c46a;--ink:#f3ecd6;--bg:#171030;--zone:rgba(233,196,106,.07);--line:rgba(233,196,106,.28)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html.calmo *,html.calmo *::before,html.calmo *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
 html,body{height:100%;margin:0;background:var(--bg)}
 body{color:var(--ink);font:15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;user-select:none}
 #fview{position:fixed;inset:0;z-index:44;background:rgba(5,3,12,.82);display:flex;align-items:center;justify-content:center;animation:fvin .22s}
@@ -284,7 +284,7 @@ button[hidden]{display:none!important}
 <symbol id="i-bianco" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.500"/><path d="M12 1.500l1.200 4h-2.400zm0 21l-1.200-4h2.400zM1.500 12l4-1.200v2.400zm21 0l-4 1.200v-2.400zM4.600 4.600l3.800 1.800-1.800 1.800zm14.800 14.800l-3.800-1.800 1.800-1.800zM19.400 4.600l-1.800 3.800-1.800-1.800zM4.600 19.400l1.800-3.800 1.800 1.800z"/></symbol>
 <symbol id="i-verde" viewBox="0 0 24 24"><path d="M20 3C9 3 4 9 4 15c0 1.500.4 2.800 1 4 1.500-4 4.500-7 9-9-4 3-6.500 6-7.500 10.500 1 .3 2 .5 3.500.5 6 0 10-5 10-13z"/></symbol>
 <symbol id="i-blu" viewBox="0 0 24 24"><path d="M6 2h12v2h-1v3c0 2-1.500 3.500-3 5 1.500 1.500 3 3 3 5v3h1v2H6v-2h1v-3c0-2 1.500-3.500 3-5-1.500-1.500-3-3-3-5V4H6zm3 2v3c0 1 1.500 2.500 3 3.500 1.500-1 3-2.500 3-3.500V4z"/></symbol>
-<symbol id="rune" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="32" stroke-dasharray="3 6"/><path d="M50 22l7 20 21 1-16 13 6 21-18-12-18 12 6-21-16-13 21-1z" stroke-width="2.500"/></g></symbol>
+<symbol id="rune" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="32" pathLength="216" stroke-dasharray="3 6"/><path d="M50.00 24.00L56.47 41.10L74.73 41.97L60.46 53.40L65.28 71.03L50.00 61.00L34.72 71.03L39.54 53.40L25.27 41.97L43.53 41.10Z" stroke-width="2.500"/></g></symbol>
 <symbol id="star" viewBox="0 0 100 100"><path d="M50 8 L61 38 L93 40 L68 60 L77 92 L50 74 L23 92 L32 60 L7 40 L39 38Z" fill="currentColor"/></symbol>
 </defs></svg>
 
@@ -314,7 +314,7 @@ button[hidden]{display:none!important}
 <div id="modal" hidden></div>
 <div id="fx"></div>
 <div id="splash"><canvas id="spc"></canvas>
-<svg class="sprune" viewBox="0 0 100 100"><use href="#rune"/></svg>
+<svg class="sprune" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" stroke-width=".7"/><circle cx="50" cy="50" r="46" stroke-width=".3"/><path d="M50.0 9.0L50.0 5.0M54.29 9.22L54.56 6.64M58.52 9.9L59.06 7.35M62.67 11.01L63.47 8.53M66.68 12.54L67.73 10.17M70.5 14.49L72.5 11.03M74.1 16.83L75.63 14.73M77.43 19.53L79.17 17.6M80.47 22.57L82.4 20.83M83.17 25.9L85.27 24.37M85.51 29.5L88.97 27.5M87.46 33.32L89.83 32.27M88.99 37.33L91.47 36.53M90.1 41.48L92.65 40.94M90.78 45.71L93.36 45.44M91.0 50.0L95.0 50.0M90.78 54.29L93.36 54.56M90.1 58.52L92.65 59.06M88.99 62.67L91.47 63.47M87.46 66.68L89.83 67.73M85.51 70.5L88.97 72.5M83.17 74.1L85.27 75.63M80.47 77.43L82.4 79.17M77.43 80.47L79.17 82.4M74.1 83.17L75.63 85.27M70.5 85.51L72.5 88.97M66.68 87.46L67.73 89.83M62.67 88.99L63.47 91.47M58.52 90.1L59.06 92.65M54.29 90.78L54.56 93.36M50.0 91.0L50.0 95.0M45.71 90.78L45.44 93.36M41.48 90.1L40.94 92.65M37.33 88.99L36.53 91.47M33.32 87.46L32.27 89.83M29.5 85.51L27.5 88.97M25.9 83.17L24.37 85.27M22.57 80.47L20.83 82.4M19.53 77.43L17.6 79.17M16.83 74.1L14.73 75.63M14.49 70.5L11.03 72.5M12.54 66.68L10.17 67.73M11.01 62.67L8.53 63.47M9.9 58.52L7.35 59.06M9.22 54.29L6.64 54.56M9.0 50.0L5.0 50.0M9.22 45.71L6.64 45.44M9.9 41.48L7.35 40.94M11.01 37.33L8.53 36.53M12.54 33.32L10.17 32.27M14.49 29.5L11.03 27.5M16.83 25.9L14.73 24.37M19.53 22.57L17.6 20.83M22.57 19.53L20.83 17.6M25.9 16.83L24.37 14.73M29.5 14.49L27.5 11.03M33.32 12.54L32.27 10.17M37.33 11.01L36.53 8.53M41.48 9.9L40.94 7.35M45.71 9.22L45.44 6.64" stroke-width=".4"/><circle cx="50" cy="50" r="38.500" stroke-width=".4"/><path d="M50.0 15.0L70.57 78.32L16.71 39.18L83.29 39.18L29.43 78.32Z" stroke-width=".7" stroke-linejoin="round"/><circle cx="50.0" cy="15.0" r="2" fill="#ff6040" stroke="#ffe9ad" stroke-width=".5"/><circle cx="83.29" cy="39.18" r="2" fill="#a47bff" stroke="#ffe9ad" stroke-width=".5"/><circle cx="70.57" cy="78.32" r="2" fill="#fff4cd" stroke="#ffe9ad" stroke-width=".5"/><circle cx="29.43" cy="78.32" r="2" fill="#46d27d" stroke="#ffe9ad" stroke-width=".5"/><circle cx="16.71" cy="39.18" r="2" fill="#5b94ff" stroke="#ffe9ad" stroke-width=".5"/></svg>
 <div class="splogo"><img src="img/logo.png" alt="Spells" draggable="false"></div>
 <div class="spbar"><i id="spfill"></i></div>
 <div class="sptap" id="sptap">Caricamento in corso<span class="dts"><i>.</i><i>.</i><i>.</i></span></div>
@@ -505,13 +505,14 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 
 #splash{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 50% 46%,#241545 0%,#0d0720 62%,#05030c 100%);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:manipulation}
 #splash canvas{position:absolute;inset:0;width:100%;height:100%}
-.sprune{position:absolute;left:50%;top:46%;width:min(120vw,560px);height:min(120vw,560px);margin:calc(min(120vw,560px)/-2) 0 0 calc(min(120vw,560px)/-2);fill:none;stroke:#e9c46a;stroke-width:.35;opacity:0;animation:sprot 24s linear infinite,spin1 1.6s .3s ease-out forwards;filter:drop-shadow(0 0 6px #b98a2a)}
+.sprune{position:absolute;left:50%;top:46%;width:min(94vw,62vh,460px);height:min(94vw,62vh,460px);translate:-50% -50%;fill:none;stroke:#e9c46a;opacity:0;animation:sprot 24s linear infinite,sprin 1.6s .3s ease-out forwards;filter:drop-shadow(0 0 6px #b98a2a)}
 @keyframes sprot{to{rotate:360deg}}
+@keyframes sprin{to{opacity:.8}}
 @keyframes spin1{to{opacity:.42}}
-.splogo{position:relative;z-index:2;margin-top:-6vh;opacity:0;transform:scale(.6);filter:blur(14px) brightness(2.2);animation:splogo 1.5s 1.1s cubic-bezier(.2,.8,.2,1) forwards}
-.splogo img{width:min(74vw,360px);display:block;filter:drop-shadow(0 0 18px rgba(255,190,60,.7)) drop-shadow(0 4px 6px #000)}
+.splogo{position:absolute;left:50%;top:46%;translate:-50% -50%;z-index:2;opacity:0;transform:scale(.6);filter:blur(14px) brightness(2.2);animation:splogo 1.5s 1.1s cubic-bezier(.2,.8,.2,1) forwards}
+.splogo img{width:min(74vw,49vh,360px);display:block;filter:drop-shadow(0 0 18px rgba(255,190,60,.7)) drop-shadow(0 4px 6px #000)}
 @keyframes splogo{to{opacity:1;transform:scale(1);filter:blur(0) brightness(1)}}
-.spbar{position:absolute;left:50%;bottom:17vh;width:min(60vw,260px);height:6px;margin-left:calc(min(60vw,260px)/-2);border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(233,196,106,.35);overflow:hidden;opacity:0;animation:spin1 .6s 1.4s forwards}
+.spbar{position:absolute;left:50%;bottom:17vh;width:min(60vw,260px);height:6px;margin-left:calc(min(60vw,260px)/-2);border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(233,196,106,.35);overflow:hidden;opacity:0;animation:sprin .6s 1.4s forwards}
 .spbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5a3c,#8a5cff,#fff3c2,#3aa766,#3b78d6);box-shadow:0 0 10px rgba(255,255,255,.5);transition:width .25s}
 .sptap{position:absolute;left:0;right:0;bottom:11vh;text-align:center;font:600 14px Cinzel,Georgia,serif;letter-spacing:.22em;color:#e9d49a;text-transform:uppercase;opacity:0;animation:spin1 .6s 1.4s forwards}
 .sptap.rdy{animation:sptap 1.5s ease-in-out infinite;opacity:1}
@@ -977,7 +978,10 @@ if(!ui.ltdU)ui.ltd=false;
 function applyLtd(){document.body.classList.toggle('ltd',!!ui.ltd);try{LS.setItem('spells_ltd',ui.ltd?'1':'0');}catch(e){}}
 applyLtd();
 SFX.on=ui.snd;
-const REDUCED=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}})();
+/* Le animazioni ci sono sempre; si riducono solo dal tasto in «Salvataggio e dati» */
+let REDUCED=LS.getItem('spells_calmo')==='1';
+function setCalmo(v){REDUCED=v;document.documentElement.classList.toggle('calmo',v);}
+setCalmo(REDUCED);
 const $=s=>document.querySelector(s);
 const K=()=>ui.fast?0.5:1;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms*K()));
@@ -2003,6 +2007,7 @@ function saveMenu(){
    <div class="tm"><span>Partita in corso</span><span>${g?'sì':'no'}</span></div>
   </div>
   <p class="hint">Per portare tutto su un altro telefono, copia il codice di salvataggio e incollalo là.</p>
+  <button class="big" id="svCalmo" style="margin-bottom:10px;opacity:.85">Animazioni: ${REDUCED?'ridotte':'complete'}</button>
   <button class="big" id="svCopy">${IC('clip')}Copia il salvataggio</button>
   <textarea id="svIn" rows="3" placeholder="Incolla qui un salvataggio…" style="width:100%;margin-top:10px;background:#150f30;border:1px solid #a68232;border-radius:10px;color:#fff;padding:8px;font-size:14px"></textarea>
   <p class="hint" id="svMsg"></p>
@@ -2302,6 +2307,7 @@ document.addEventListener('click',e=>{
   const cl=t.closest('#mClose');
   if(cl){SFX.back();if(!G)startMenu();else if(G.over)finish();else if(cl.dataset.back==='game')hideModal();else startMenu();return;}
   if(t.closest('#bSnd')){if(ui.snd)SFX.sndOff();ui.snd=!ui.snd;SFX.on=ui.snd;try{if(ui.snd){SFX.musicStart();}else SFX.musicStop();}catch(_){}try{LS.setItem('spells_snd',ui.snd?'1':'0');}catch(_){}syncHeader();if(ui.snd)SFX.sndOn();return;}
+  if(t.closest('#svCalmo')){SFX.tap();setCalmo(!REDUCED);LS.setItem('spells_calmo',REDUCED?'1':'0');t.closest('#svCalmo').textContent='Animazioni: '+(REDUCED?'ridotte':'complete');return;}
   if(t.closest('#bFast')){SFX.tap();ui.fast=!ui.fast;try{LS.setItem('spells_fast',ui.fast?'1':'0');}catch(_){}syncHeader();return;}
   if(t.closest('#log')){SFX.tap();ui.logOpen=!ui.logOpen;if(G)render();}
 });
