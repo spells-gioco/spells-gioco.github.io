@@ -1,0 +1,415 @@
+/* ===== Spells: registrazione giocatori e partita a distanza ===== */
+(()=>{
+const CFG=window.SPELLS_FB;
+if(!CFG||!CFG.apiKey||!window.firebase)return;
+firebase.initializeApp(CFG);
+const au=firebase.auth(),db=firebase.database();
+if(CFG.emu){au.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});db.useEmulator('127.0.0.1',9000);}
+const TS=firebase.database.ServerValue.TIMESTAMP,ref=p=>db.ref(p);
+let R0=null,onKey=''; // stanza attiva
+const N={uid:null,st:null,auto:false,me:undefined,on:false,room:null,err:''};
+window.SPELLS_NET=N;
+const clean=(s,d)=>String(s==null?'':s).replace(/[<>&"'`\\]/g,'').trim().slice(0,14)||d||'Giocatore';
+const okAv=a=>typeof a==='string'&&a.length<60000&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(a)||/^https:\/\/image\.pollinations\.ai\/[A-Za-z0-9%.,_~()!*?=&\/-]+$/.test(a));
+const can=()=>N.me&&(N.st==='ok'||(N.st==null&&N.auto));
+const dev=()=>{const u=navigator.userAgent;const a=/iPhone/.test(u)?'iPhone':/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Altro';
+  const b=/CriOS|Chrome\//.test(u)&&!/Edg/.test(u)?'Chrome':/FxiOS|Firefox/.test(u)?'Firefox':/Edg/.test(u)?'Edge':/Safari/.test(u)?'Safari':'browser';return a+', '+b;};
+const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;};
+const recCode=()=>{let c=LS.getItem('spells_rec');if(!/^[A-Z0-9]{12}$/.test(c||'')){c=Array.from({length:12},()=>AB[rnd(32)]).join('');LS.setItem('spells_rec',c);}return c;};
+const recShow=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+function toast(t){let e=$('#ntoast');if(!e){e=document.createElement('div');e.id='ntoast';document.body.appendChild(e);}e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200);}
+
+/* ----- registrazione ----- */
+let lastSent='',loaded=0;
+async function sync(){
+  if(!N.uid||N.me===undefined||N.st==='no'||loaded<3||!hasProfile())return;
+  const name=clean(myName()),av=myAv(),from=LS.getItem('spells_from');
+  const p={name,g:myGender(),dev:dev(),rec:recCode()};if(okAv(av))p.av=av;if(from)p.from=from;
+  const k=JSON.stringify(p);
+  if(k!==lastSent||!N.me){lastSent=k;try{await ref('players/'+N.uid).set({...p,t:(N.me&&N.me.t)||TS,last:TS});LS.setItem('spells_reg',N.uid);}catch(e){lastSent='';return;}}
+  try{const d=svExport();if(d!==sync.d&&d.length<120000){sync.d=d;await ref('rec/'+p.rec).set({uid:N.uid,d});}}catch(_){}
+}
+au.onAuthStateChanged(u=>{
+  if(!u){au.signInAnonymously().catch(()=>{N.err='rete';paint();});return;}
+  if(u.uid===N.uid)return;N.uid=u.uid;
+  const up=()=>{if(loaded<3)loaded++;check();};
+  ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok')toast('Sei stato approvato: ora puoi giocare a distanza!');up();});
+  ref('config/auto').on('value',s=>{N.auto=s.val()===true;up();});
+  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});
+});
+let conn=false;ref('.info/connected').on('value',s=>{conn=s.val()===true;N.on=conn;if(!conn)onKey='';if(conn&&R0){presence();if(R0.open&&!R0.guest)showLobby(R0);}meOnline();bar();paint();});
+function check(){
+  if(loaded<3)return;
+  if(N.st==='no')LS.setItem('spells_block','1');else LS.removeItem('spells_block');
+  block(N.st==='no');if(N.st==='no')return;
+  if(!N.me&&LS.getItem('spells_reg')===N.uid&&hasProfile()){ // eliminato dal gestore
+    lastSent='';['spells_reg','spells_profile','spells_name','spells_avatar','spells_from','spells_rec','spells_room'].forEach(k=>LS.removeItem(k));
+    N.room=null;profileScreen(false);toast('Il tuo giocatore è stato eliminato. Puoi crearne uno nuovo.');return;
+  }
+  if(!check.t){check.t=1;sync();if(N.me)ref('players/'+N.uid+'/last').set(TS).catch(()=>{});}
+  paint();
+}
+function block(b){
+  let e=$('#nblock');if(!b){if(e)e.remove();return;}if(e)return;
+  knockStop();stopRoom();if(hallOff)hallOff();if(N.uid)ref('online/'+N.uid).remove().catch(()=>{});onKey='';gid++;closePick();try{SFX.musicStop();}catch(_){}
+  e=document.createElement('div');e.id='nblock';e.innerHTML=`<div>${IC('lock')}<h2>Accesso bloccato</h2><p>Chi gestisce Spells ha bloccato questo giocatore.<br>Se pensi sia un errore, contattalo.</p></div>`;document.body.appendChild(e);
+}
+if(LS.getItem('spells_block')==='1')block(true);
+
+/* ----- schermate ----- */
+const _menu=startMenu;
+startMenu=function(){
+  knockStop();stopRoom();_menu();
+  const pc=document.querySelector('#modal .pcard');
+  if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca a distanza</button><p class="hint" id="oSt"></p>`);
+  sync();paint();
+};
+const _prof=profileScreen;
+profileScreen=function(e){
+  _prof(e);const sv=$('#pSave');if(!sv)return;
+  sv.insertAdjacentHTML('beforebegin',`<p class="hint" style="margin:8px 0 0">Nome, immagine e tipo di telefono si salvano nel database di Spells: li vede chi gestisce il gioco; nome e immagine li vedono anche gli altri giocatori approvati. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>`);
+  if(!e)sv.insertAdjacentHTML('afterend',`<p class="hint" style="margin:14px 0 2px">Avevi già un giocatore su un altro telefono?</p><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" placeholder="Codice di recupero"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg"></p>`);
+};
+const _save=saveMenu;
+saveMenu=function(){_save();const p=document.querySelector('#modal .panel');if(p&&hasProfile())p.querySelector('h2').insertAdjacentHTML('afterend',`<p class="hint">Il tuo codice di recupero: serve per ritrovare il giocatore se cambi telefono. Conservalo e non darlo a nessuno.</p><div class="pbox"><b class="ncode sm">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>`);};
+function stTxt(){
+  if(!conn||loaded<3)return N.err?'Non riesco a collegarmi. Controlla la linea.':'Collegamento in corso…';
+  if(can())return 'Sfida un amico, ognuno dal suo telefono.';
+  return 'In attesa di approvazione: intanto puoi giocare contro il computer.';
+}
+function paint(){meOnline();const e=$('#oSt');if(e)e.textContent=stTxt();const b=$('#oOpen');if(b)b.disabled=!(can()&&conn);if($('#oWaitOk')&&can())onlineMenu();
+  if(can()&&conn&&joinLink&&$('#oOpen')&&!$('#splash')){const c=joinLink;joinLink=null;ask(c);}}
+let joinLink=(new URLSearchParams(location.search).get('p')||'').toUpperCase().match(/^[A-Z]{3,10}-\d{3}$/);joinLink=joinLink&&joinLink[0];
+setInterval(()=>{if(joinLink)paint();},700);
+const esc=x=>clean(x);
+const avH=(o,u)=>okAv(o.av)?`<div class="av ph" style="background-image:url('${o.av}')"></div>`:`<div class="av" style="--h:${hueOf(clean(o.name))}">${MAGE_SVG}</div>`;
+let hall={online:{},lobby:{}},hallOff=null;
+function hallOn(){ // elenco di chi è online e delle stanze aperte
+  if(hallOff||!can())return;const a=ref('online'),b=ref('lobby');
+  const h1=a.on('value',s=>{hall.online=s.val()||{};hallPaint();},()=>{}),h2=b.on('value',s=>{hall.lobby=s.val()||{};hallPaint();},()=>{});
+  hallOff=()=>{a.off('value',h1);b.off('value',h2);hallOff=null;hall={online:{},lobby:{}};};
+}
+function meOnline(){ // mi faccio vedere online
+  if(!conn||!can())return;const m=mine(),k=JSON.stringify(m)+conn;if(k===onKey)return;onKey=k;const p=ref('online/'+N.uid);p.onDisconnect().remove();p.set({...m,t:TS}).catch(()=>{onKey='';});
+}
+function hallPaint(){
+  const e=$('#oRooms');if(!e||hallPaint.busy)return;
+  const L=Object.entries(hall.lobby).filter(([c,o])=>/^[A-Z]{3,10}-\d{3}$/.test(c)&&o&&o.host!==N.uid).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,30);
+  e.innerHTML=L.length?L.map(([c,o])=>`<div class="oroom">${avH(o)}<div><b>${esc(o.name)}</b><small>${o.priv===true?IC('lock')+'stanza privata':'aspetta un avversario'}</small></div><button class="cdb" data-oj="${c}" type="button">${o.priv===true?'Bussa':'Entra'}</button></div>`).join(''):'<p class="hint ovuoto">Nessuna stanza libera in questo momento. Aprine una tu!</p>';
+  $('#oRT').textContent=L.length?`Stanze libere adesso: ${L.length}`:'Stanze libere adesso';
+  const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o);
+  $('#oOn').innerHTML=P.length?`<p>Online adesso: ${P.length}</p><div class="oons">${P.slice(0,24).map(([u,o])=>`<div>${avH(o)}<span>${esc(o.name)}</span></div>`).join('')}</div>`:'<p class="hint">Per ora sei online solo tu.</p>';
+}
+const HOW=`<ul><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
+function onlineMenu(msg){
+  const r=LS.getItem('spells_room');hallOn();
+  showModal(`<h2>Gioca a distanza</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
+  ${r?`<button class="big" id="oBackR" style="margin-bottom:12px">${IC('play')}Rientra nella tua partita</button>`:''}
+  <button class="big" id="oFind">Cerca stanze</button><p id="oRT">Stanze libere adesso</p><div id="oRooms"></div>
+  <button class="big" id="oNew" style="margin-top:10px">Apri una stanza</button><p class="hint">Tutti i giocatori approvati la vedono e il primo che entra gioca contro di te.</p>
+  <div id="oOn"></div>
+  <details class="ohow"><summary>Come funzionano le stanze</summary>${HOW}</details>
+  <button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Torna al menu</button>`);hallPaint();
+}
+function ask(c){showModal(`<h2>${LS.getItem('spells_room')===c?'Rientri in partita?':'Sei stato sfidato!'}</h2><p>Un amico ti aspetta nella sua stanza.</p><button class="big" id="oAskGo" data-c="${c}">Entra nella partita</button><button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Non ora</button>`);}
+const W=['DRAGO','MAGO','LUNA','FUOCO','GRIFO','TORRE','CORVO','SPADA','RUNA','LUPO','STELLA','CRISTALLO','FENICE','GOLEM','OMBRA','TUONO','PIUMA','GEMMA','ELFO','NEBBIA'];
+const link=c=>location.origin+location.pathname+'?p='+c;
+const invite=c=>`Ti sfido a Spells! Apri questo link per entrare nella mia stanza: ${link(c)}`;
+function waitScreen(r){
+  showModal(`<h2>La tua stanza</h2><p class="hint nwait" id="oW"></p><div id="oKn" aria-live="polite"></div>
+  <button id="oPrivT" type="button" class="opt" role="switch"></button>
+  <p>Come funziona</p>${HOW}
+  <p>Vuoi avvisare un amico?</p><div class="pbtns"><button id="oWa" type="button">${IC('chat')}WhatsApp</button><button id="oCp" type="button">${IC('clip')}Copia l'invito</button></div>
+  <div class="pbtns"><button id="pRules" type="button">${IC('book')}Regolamento del gioco</button></div>
+  <button class="big" id="oLeave" style="opacity:.85">Chiudi la stanza</button>`);waitPaint(r);
+}
+function waitPaint(r){
+  const t=$('#oPrivT');if(!t||R0!==r)return;
+  t.classList.toggle('on',!!r.priv);t.setAttribute('aria-checked',!!r.priv);
+  t.innerHTML=`${IC(r.priv?'lock':'unlock')}<span><b>${r.priv?'Stanza privata':'Stanza aperta a tutti'}</b><small>${r.priv?'Entra solo chi decidi tu. Tocca per aprirla a tutti.':'Tocca per renderla privata.'}</small></span><i></i>`;
+  $('#oW').textContent=r.priv?'Aspetto che qualcuno bussi…':'Aspetto che entri qualcuno…';
+  const K=Object.entries(r.knock||{}).filter(([u])=>!(r.ansd||{})[u]);
+  $('#oKn').innerHTML=K.map(([u,o])=>`<div class="oroom okn">${avH(o)}<div><b>${esc(o.name)}</b><small>vuole entrare</small></div><button class="cdb si" data-osi="${u}" type="button">Fai entrare</button><button class="cdb" data-ono="${u}" type="button">No</button></div>`).join('');
+}
+async function setPriv(){const r=R0;if(!r||!r.host||r.guest||r.pbusy)return;r.pbusy=1;const v=!r.priv;try{await ref('rooms/'+r.c+'/priv').set(v);r.priv=v;showLobby(r);if(!v&&r.knock)Object.keys(r.knock).forEach(u=>{if(!(r.ansd||{})[u])answer(u,true);});}catch(_){toast('Non riesco a cambiare la stanza: controlla la linea.');}r.pbusy=0;waitPaint(r);}
+function answer(u,si){const r=R0;if(!r||!r.host)return;r.ansd=r.ansd||{};r.ansd[u]=1;ref('rooms/'+r.c+'/ans/'+u).set(si?'si':'no').catch(()=>{delete r.ansd[u];waitPaint(r);});if(si)$('#oW').textContent='Sta entrando…';waitPaint(r);}
+/* chi bussa a una stanza privata */
+let KN=null;
+function knockStop(){if(!KN)return;const k=KN;KN=null;k.off.forEach(f=>f());const q=ref('rooms/'+k.c+'/knock/'+N.uid);q.onDisconnect().cancel();q.remove().catch(()=>{});}
+async function knock(c,who){
+  knockStop();const k=KN={c,off:[]},base='rooms/'+c+'/';
+  showModal(`<h2>Stanza privata</h2><p>Hai bussato${who?' alla stanza di <b>'+who+'</b>':''}.</p><p class="hint nwait">Aspetto che ti faccia entrare…</p><p class="hint">Chi ha aperto la stanza vede il tuo nome e decide se farti entrare.</p><button class="big" id="oKx" style="opacity:.85">Annulla</button>`);
+  const end=m=>{if(KN!==k)return;knockStop();onlineMenu(m);};
+  try{const q=ref(base+'knock/'+N.uid);q.onDisconnect().remove();await q.set({...mine(),t:TS});}catch(_){return end('Non puoi bussare a questa stanza: ti hanno già detto di no, oppure non c\'è più.');}
+  if(KN!==k)return;
+  const w=(p,f)=>{const q=ref(base+p),h=q.on('value',s=>f(s.val()),()=>{});k.off.push(()=>q.off('value',h));};
+  w('ans/'+N.uid,v=>{if(KN!==k)return;if(v==='no')end((who||'Il giocatore')+' non ti ha fatto entrare.');else if(v==='si'){knockStop();joinRoom(c);}});
+  w('guest',v=>{if(v&&v!==N.uid)end('Nel frattempo è entrato un altro giocatore.');});
+  w('host',v=>{if(!v)end('La stanza è stata chiusa.');});
+}
+
+/* ----- stanza ----- */
+const mine=()=>{const o={name:clean(myName())},a=myAv();if(okAv(a))o.av=a;return o;};
+function presence(){if(!R0)return;const p=ref('rooms/'+R0.c+'/pres/'+N.uid);p.onDisconnect().set(false);p.set(true).catch(()=>{});}
+function stopRoom(){
+  if(!R0)return;const r=R0;R0=null;N.room=null;r.off.forEach(f=>f());
+  if(r.open){const l=ref('lobby/'+r.c);l.onDisconnect().cancel();l.remove().catch(()=>{});}
+  const p=ref('rooms/'+r.c+'/pres/'+N.uid);p.onDisconnect().cancel();if(!r.left)p.set(false).catch(()=>{});
+  const b=$('#netbar');if(b)b.remove();
+}
+function showLobby(r){const l=ref('lobby/'+r.c);l.onDisconnect().remove();l.set({host:N.uid,...mine(),priv:!!r.priv,t:TS}).catch(()=>toast('Non riesco a mostrare la stanza agli altri.'));}
+function leaveRoom(){if(R0){const r=R0;r.left=true;ref('rooms/'+r.c+'/pres/'+N.uid).set('via').catch(()=>{});if(r.host&&!r.guest)ref('rooms/'+r.c).remove().catch(()=>{});}LS.removeItem('spells_room');startMenu();}
+function on(r,p,ev,f){const q=ref('rooms/'+r.c+'/'+p);const h=q.on(ev,f,()=>{});r.off.push(()=>q.off(ev,h));}
+function findRooms(){const e=$('#oRooms'),b=$('#oFind');if(!e||hallPaint.busy)return;hallPaint.busy=true;b.disabled=true;b.textContent='Cerco…';e.innerHTML='<p class="hint ovuoto nwait">Cerco le stanze libere…</p>';setTimeout(()=>{hallPaint.busy=false;const x=$('#oFind');if(x){x.disabled=false;x.textContent='Cerca stanze';}hallPaint();},1100);}
+async function createRoom(){
+  const old=LS.getItem('spells_room');if(old)ref('rooms/'+old).remove().catch(()=>{});
+  for(let k=0;k<6;k++){
+    const c=W[rnd(W.length)]+'-'+(100+rnd(900));
+    try{await ref('rooms/'+c).set({host:N.uid,t:TS,priv:false,info:{[N.uid]:mine()},pres:{[N.uid]:true}});}catch(_){continue;}
+    LS.setItem('spells_room',c);LS.setItem('spells_open',c);return openRoom(c);
+  }
+  onlineMenu('Non riesco a creare la partita. Riprova.');
+}
+async function joinRoom(c){
+  c=String(c||'').toUpperCase().replace(/\s+/g,'').replace(/^([A-Z]+)-?(\d{3})$/,'$1-$2');
+  if(!/^[A-Z]{3,10}-\d{3}$/.test(c))return onlineMenu('Stanza non valida.');
+  try{
+    const h=(await ref('rooms/'+c+'/host').get()).val();if(!h)return onlineMenu('Questa stanza non c\'è più.');
+    if(h!==N.uid){
+      const g=(await ref('rooms/'+c+'/guest').get()).val();
+      if(g&&g!==N.uid)return onlineMenu('In questa stanza ci sono già due giocatori.');
+      if(!g){
+        const o=hall.lobby[c],who=o?clean(o.name):'';
+        if((await ref('rooms/'+c+'/priv').get()).val()===true&&(await ref('rooms/'+c+'/ans/'+N.uid).get()).val()!=='si')return knock(c,who);
+        await ref('rooms/'+c+'/guest').set(N.uid);
+      }
+      await ref('rooms/'+c+'/info/'+N.uid).set(mine());
+    }
+    LS.setItem('spells_room',c);await openRoom(c);
+  }catch(e){onlineMenu('Non riesco a entrare. Riprova.');}
+}
+async function openRoom(c){
+  knockStop();stopRoom();gid++;const my=gid;joinLink=null;try{if(location.search)history.replaceState(null,'',location.pathname);}catch(_){}
+  const host=(await ref('rooms/'+c+'/host').get()).val();if(my!==gid)return;
+  if(!host){LS.removeItem('spells_room');return onlineMenu('La partita non esiste più.');}
+  const r=R0={c,host:host===N.uid,off:[],evs:{},pv:{},wake:[],opp:null,oppUid:null,L:0,info:null};N.room=c;presence();
+  const kick=()=>{const w=r.wake;r.wake=[];w.forEach(f=>f());};r.kick=kick;
+  r.open=r.host&&LS.getItem('spells_open')===c;r.priv=r.host&&(await ref('rooms/'+c+'/priv').get()).val()===true;if(my!==gid||R0!==r)return;
+  if(r.host){waitScreen(r);on(r,'knock','value',s=>{const o=r.knock||{};r.knock=s.val()||{};const nw=Object.keys(r.knock).filter(u=>!o[u]);if(nw.length&&!r.guest){nw.forEach(u=>{if(r.ansd)delete r.ansd[u];});if(r.priv){SFX.turn();toast(clean(r.knock[nw[0]].name)+' vuole entrare nella tua stanza');try{navigator.vibrate&&navigator.vibrate(200);}catch(_){}}else nw.forEach(u=>answer(u,true));}waitPaint(r);});}else showModal('<h2>Ci siamo quasi…</h2><p>Mi collego alla partita.</p>');
+  on(r,'guest','value',s=>{const g=s.val();r.guest=g;if(r.open){const l=ref('lobby/'+c);if(g){LS.setItem('spells_open','');r.open=false;l.onDisconnect().cancel();l.remove().catch(()=>{});SFX.win&&SFX.turn();}else showLobby(r);}r.oppUid=r.host?g:host;if(g&&r.host)startServer(r);kick();});
+  on(r,'info','value',s=>{r.info=s.val()||{};kick();});
+  on(r,'pres','value',s=>{const v=s.val()||{};r.opp=r.oppUid?v[r.oppUid]:null;if(r.oppUid==null&&s.val()){r.presAll=v;}r.presAll=v;bar();kick();});
+  on(r,'ev','child_added',s=>{r.evs[+s.key]=s.val();kick();});
+  on(r,'pv/'+N.uid,'child_added',s=>{r.pv[+s.key]=s.val();kick();});
+  r.seen=+(LS.getItem('spells_seen_'+c)||0);
+  pump(r,my);
+}
+const until=(r,f)=>new Promise(res=>{const t=()=>{if(R0!==r)return res(false);if(f())return res(true);r.wake.push(t);};t();});
+function bar(){
+  let b=$('#netbar');const r=R0;let t='';
+  if(r&&G&&G.net){const v=(r.presAll||{})[r.oppUid];
+    if(!conn)t='Sei senza linea: provo a ricollegarmi…';else if(v==='via')t='';else if(v===false)t=`${G.players[1].name} si è scollegato: aspetto che rientri…`;
+    if(v==='via'&&!r.gone&&!G.over){r.gone=1;gid++;closePick();showModal(`<h2>Partita interrotta</h2><p>${G.players[1].name} ha abbandonato la partita.</p><button class="big" id="oLeave">Torna al menu</button>`);}
+    if(v==='via'&&G.over&&$('#oRe')){$('#oRe').disabled=true;$('#oReT').textContent=G.players[1].name+' è uscito.';}}
+  if(!t){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='netbar';document.body.appendChild(b);}b.textContent=t;
+}
+
+/* ----- arbitro: gira solo sul telefono di chi crea la partita ----- */
+async function startServer(r){
+  if(r.srv)return;r.srv=1;
+  let S=null;try{const h=(await ref('rooms/'+r.c+'/hs').get()).val();S=h?JSON.parse(h):null;}catch(_){r.srv=0;return;}
+  if(R0!==r)return;if(!S)S={ph:'S',n:0,g:null};
+  const uids=[N.uid,r.guest];let inp={},busy=false;
+  const emit=(ev,priv)=>{S.n++;const u={};u['ev/'+S.n]=ev;if(priv)Object.keys(priv).forEach(p=>{u['pv/'+uids[p]+'/'+S.n]=priv[p];});u.hs=JSON.stringify(S);return ref('rooms/'+r.c).update(u);};
+  const get=p=>{const a=inp[uids[p]];return a?a[S.n]:null;};
+  async function run(){
+    if(busy)return;busy=true;
+    try{for(;;){
+      if(R0!==r)break;const g=S.g;
+      if(S.ph==='S'){
+        S.g=newGame(2,['0','1']);const rolls=[];for(;;){const a=rollD6(),b=rollD6();rolls.push([a,b]);if(a!==b){S.g.turn=a>b?0:1;break;}}
+        S.ph='T';await emit({k:'start',rolls,first:S.g.turn},{0:S.g.players[0].hand.slice(),1:S.g.players[1].hand.slice()});
+      }else if(S.ph==='T'){
+        const p=g.turn;g.reshuffled=false;const c=drawCard(g);if(c)g.players[p].hand.push(c);g.turns++;
+        const ev={k:'draw',p,no:!c,sh:!!g.reshuffled};
+        if(!g.players[p].hand.length){ev.skip=true;g.turn=1-p;}else S.ph='D';
+        await emit(ev,c?{[p]:c}:null);
+      }else if(S.ph==='D'){
+        const p=g.turn,i=get(p);if(!i||i.k!=='play'||!g.players[p].hand.includes(i.c))break;
+        const c=i.c;placeCard(g,p,c);S.col=c;
+        if(g.over)S.ph='O';else{const inf=legalTargets(g,p,c);S.ph=inf.type!=='none'&&inf.list.length?'P':'E';}
+        await emit({k:'play',p,c,win:g.over?g.winKind:null});
+      }else if(S.ph==='P'||S.ph==='E'){
+        const p=g.turn,c=S.col;let t=null;
+        if(S.ph==='P'){const i=get(p);if(!i||i.k!=='t')break;t=legalTargets(g,p,c).list.find(x=>typeof x==='number'?x===i.t:(i.t&&x.p===i.t.p&&x.c===i.t.c));if(t==null)break;}
+        g.reshuffled=false;applyEffect(g,p,c,t);const fx=g.fx&&g.fx.card;
+        const ev={k:'eff',p,c,sh:!!g.reshuffled};if(t!=null)ev.t=t;let pr=null;
+        if(c==='bianco'){if(fx)pr={[p]:fx};else ev.no=true;}else if(fx)ev.card=fx;
+        g.turn=1-p;S.ph='T';await emit(ev,pr);
+      }else if(S.ph==='O'){
+        const a=get(0),b=get(1);if(!a||!b||a.k!=='re'||b.k!=='re')break;S.ph='S';
+      }else break;
+    }}catch(e){r.srvErr=String(e&&e.message||e);setTimeout(()=>{if(R0===r)resync();},1500);}
+    busy=false;
+  }
+  async function resync(){try{const h=(await ref('rooms/'+r.c+'/hs').get()).val();S=h?JSON.parse(h):{ph:'S',n:0,g:null};run();}catch(_){setTimeout(()=>{if(R0===r)resync();},3000);}}
+  on(r,'in','value',s=>{inp=s.val()||{};run();});run();
+}
+
+/* ----- giocatore: identico sui due telefoni, segue gli eventi ----- */
+Object.defineProperty(LEVEL_INFO,'online',{value:{label:'A distanza',desc:''},enumerable:false});
+async function pump(r,my){
+  while(R0===r&&my===gid){
+    const n=r.L+1;
+    if(!await until(r,()=>r.evs[n]&&r.info&&r.oppUid&&r.info[r.oppUid]&&r.info[N.uid]))return;
+    const e=r.evs[n],seat=r.host?0:1,s=e.p===seat?0:1;
+    const priv=e.k==='start'||(s===0&&!e.no&&(e.k==='draw'||(e.k==='eff'&&e.c==='bianco')));
+    if(priv&&!await until(r,()=>r.pv[n]!==undefined))return;
+    if(my!==gid||R0!==r)return;
+    const quiet=n<=r.seen&&(r.evs[n+1]||n<=r.seen);
+    await step(r,my,e,s,r.pv[n],quiet);
+    if(my!==gid||R0!==r)return;
+    r.L=n;LS.setItem('spells_seen_'+r.c,String(n));
+    if(!r.evs[n+1])await decide(r,my,e,s,n,quiet);
+  }
+}
+const send=(r,n,o)=>ref('rooms/'+r.c+'/in/'+N.uid+'/'+n).set(o).catch(()=>toast('Mossa non inviata: controlla la linea.'));
+const draw1=(sh)=>{if(sh||!G.deck.length){G.deck=Array(G.discard.length).fill('x');G.discard=[];}G.deck.pop();};
+function loc(r,t){const seat=r.host?0:1,f=p=>p===seat?0:1;return t==null?null:typeof t==='number'?f(t):{p:f(t.p),c:t.c};}
+async function step(r,my,e,s,pv,q){
+  if(e.k==='start'){
+    const o=r.info[r.oppUid],on=clean(o.name,'Avversario');
+    G={players:[{name:clean(myName(),'Tu'),hand:Object.values(pv),field:emptyField()},{name:on,hand:['x','x','x'],field:emptyField()}],deck:Array(44).fill('x'),discard:[],turn:loc(r,e.first),over:false,winner:null,winKind:null,log:[],turns:0,fx:null,reshuffled:false,level:'online',teams:null,net:true};
+    if(okAv(o.av))ui_botAv[on]=o.av;else delete ui_botAv[on];
+    ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;ui.thinking=null;ui.dealHide=!q;ui.dealt=null;hideModal();syncHeader();bar();
+    if(q){render();return;}
+    setStatus('Si tira il dado per decidere chi inizia…');render();
+    await dice(my,e.rolls,r);if(my!==gid)return;
+    setStatus('Si distribuiscono le carte…');render();await sleep(400);if(my!==gid)return;
+    await dealAnim(my);if(my!==gid)return;setStatus(G.turn===0?'Inizi tu!':'Inizia '+on);render();await sleep(400);return;
+  }
+  const P=G.players[s];
+  if(e.k==='draw'){
+    G.turn=s;G.turns++;ui.sel=null;
+    if(!q){await turnAnnounce(s);if(my!==gid)return;}
+    if(!e.no){draw1(e.sh);P.hand.push(s===0?pv:'x');}
+    if(q)return render();
+    if(e.sh){G.reshuffled=true;checkShuffle();}
+    if(s===0){
+      ui.hide=e.no?null:new Set([P.hand.length-1]);
+      if(!e.no){
+        setStatus('Tocca il mazzo per pescare');ui.mode='drawwait';document.body.classList.add('drawwait');render();
+        const hd=$('#hand');if(hd)hd.scrollLeft=hd.scrollWidth;
+        await new Promise(x=>{ui.drawResolve=x;});document.body.classList.remove('drawwait');ui.mode='idle';if(my!==gid)return;
+        setStatus(`Hai pescato il Mago ${INFO[pv].name}.`);await fxDraw(0,pv);if(my!==gid)return;ui.hide=null;
+      }
+      render();
+    }else{setStatus(`Turno di ${P.name}…`);render();if(!e.no)await fxDraw(1,'x');if(my!==gid)return;ui.thinking=1;render();}
+    if(e.skip)say(P.name+' non ha carte da giocare.');
+    return;
+  }
+  if(e.k==='play'){
+    ui.thinking=null;if(s===1)P.hand[0]=e.c;
+    let from=null;if(!q){render();from=s===1?spot(1):(r.from||spot(0,0));}r.from=null;
+    placeCard(G,s,e.c);ui.last={pi:s,color:e.c};
+    if(!q){
+      ui.hideStack=P.field[e.c]===1?{p:s,c:e.c}:null;setStatus(`${P.name} gioca il Mago ${INFO[e.c].name}`);render();
+      await castPlay(s,e.c,from);if(my!==gid)return;ui.hideStack=null;render();pop(elStack(s,e.c));await sleep(150);if(my!==gid)return;
+      if(!G.over){await castAbility(s,e.c);if(my!==gid)return;}
+    }
+    if(G.over){render();say(`${P.name} ▸ Mago ${INFO[e.c].name} — completa la combinazione!`);netFinish(r);}
+    else if(s===1){setStatus(`${P.name} sta scegliendo…`);render();}
+    return;
+  }
+  if(e.k==='eff'){
+    const t=loc(r,e.t),c=e.c,nm=i=>G.players[i].name;let txt='nessun bersaglio';G.fx=null;
+    const out=(i,card)=>{const h=G.players[i].hand;if(i===0){const k=h.indexOf(card);if(k>=0)h.splice(k,1);}else h.pop();};
+    if(c==='rosso'&&t){G.players[t.p].field[t.c]--;G.discard.push(t.c);txt=`distrugge un Mago ${INFO[t.c].name} (campo: ${nm(t.p)})`;}
+    else if(c==='blu'&&t){G.players[t.p].field[t.c]--;G.players[t.p].hand.push(t.p===0?t.c:'x');txt=`riporta in mano un Mago ${INFO[t.c].name} (di ${nm(t.p)})`;}
+    else if(c==='bianco'){if(e.no)txt='il mazzo è finito';else{draw1(e.sh);P.hand.push(s===0?pv:'x');G.fx={card:s===0?pv:null};txt='pesca dal mazzo'+(s===0?` (Mago ${INFO[pv].name})`:'');}}
+    else if(c==='nero'&&t!=null){out(t,e.card);G.discard.push(e.card);G.fx={card:e.card};txt=`fa scartare a caso dalla mano di ${nm(t)}: Mago ${INFO[e.card].name}`;}
+    else if(c==='verde'&&t!=null){out(t,e.card);P.hand.push(s===0?e.card:'x');G.fx={card:e.card};txt=`pesca a caso dalla mano di ${nm(t)} (Mago ${INFO[e.card].name})`;}
+    say(`${P.name} ▸ Mago ${INFO[c].name} — ${txt}`);
+    if(q)return render();
+    if(e.sh){G.reshuffled=true;checkShuffle();}
+    setStatus(`${P.name}: ${txt}`);await fxEffect(s,c,t);if(my!==gid)return;render();await sleep(550);
+  }
+}
+async function decide(r,my,e,s,n,q){
+  if(q)setStatus('Partita ripresa.'),render();
+  if(e.k==='start'||e.skip||(e.k==='eff')||s!==0){if(q&&s===1&&e.k!=='eff'){ui.thinking=e.k==='draw'?1:null;setStatus(`Turno di ${G.players[1].name}…`);render();}if(q&&G.over)netFinish(r);return;}
+  if(e.k==='draw'){
+    ui.mode='play';setStatus('Tocca a te!');render();SFX.turn();
+    const i=await new Promise(x=>{ui.playResolve=x;});if(my!==gid)return;
+    const c=G.players[0].hand[i],el=$(`#hand .card[data-i="${i}"]`);r.from=el?R(el):null;ui.mode='idle';setStatus('Invio la mossa…');render();await send(r,n,{k:'play',c});
+  }else if(e.k==='play'){
+    if(G.over){if(q)netFinish(r);return;}
+    const inf=legalTargets(G,0,e.c);if(inf.type==='none'||!inf.list.length)return;
+    let t;if(inf.type==='field'){t=await chooseFieldTarget(e.c);closePick();ui.mode='idle';render();}else{t=await chooseHandTarget(e.c,inf.list);}
+    if(my!==gid)return;await send(r,n,{k:'t',t:loc(r,t)});
+  }
+}
+function dice(my,rolls,r){return (async()=>{
+  showModal(`<h2>Chi inizia?</h2><p id="dmsg"></p><div class="dgrid">${G.players.map((p,i)=>`<div class="dp ${i===0?'me':''}" data-d="${i}">${dieHTML()}<b>${p.name}</b><span class="dv">–</span></div>`).join('')}</div><div id="dact"></div>`);
+  const el=i=>$(`.dp[data-d="${i}"]`),msg=t=>{const e=$('#dmsg');if(e)e.textContent=t;};
+  const seat=r.host?0:1;
+  for(let k=0;k<rolls.length;k++){
+    const v=[rolls[k][seat],rolls[k][1-seat]];[0,1].forEach(i=>{setDie(el(i),1);el(i).querySelector('.dv').textContent='–';});
+    msg(k?'Pareggio! Tirate di nuovo.':'Ogni giocatore tira un dado: inizia chi fa il numero più alto.');
+    $('#dact').innerHTML='<button class="big" id="rollBtn">Lancia il dado</button>';await new Promise(x=>{ui.diceResolve=x;});if(my!==gid)return;$('#dact').innerHTML='';SFX.dice();
+    await Promise.all([0,1].map(i=>rollDie(el(i),v[i],i*250).then(()=>{if(my===gid&&el(i))el(i).querySelector('.dv').textContent=v[i];})));if(my!==gid)return;await sleep(500);
+    if(v[0]!==v[1]){const w=v[0]>v[1]?0:1;el(w).classList.add('win');msg(w===0?`Hai fatto ${v[0]}: inizi tu!`:`${G.players[1].name} fa ${v[1]} e inizia.`);SFX.turn();await sleep(1500);}else{msg('Pareggio!');await sleep(1000);}
+    if(my!==gid)return;
+  }
+  hideModal();
+})();}
+function netFinish(r){
+  {const bx=$('#bExit');if(bx)bx.hidden=true;}
+  const me=G.winner===0,w=G.players[G.winner],kind=G.winKind==='set'?'tutti e 5 i colori':`5 maghi ${INFO[G.winKind.split(':')[1]].name.toLowerCase()}`;
+  const title=me?'Hai vinto!':w.name+' ha vinto';setStatus(title);render();if(me){SFX.win();confetti();}else SFX.lose();
+  showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>${title}</h2><p>${me?'Hai':w.name+' ha'} messo in campo ${kind}.</p><div class="wf">${COLORS.map(c=>miniHTML(G.winner,c)).join('')}</div>
+  <button class="big" id="oRe">Rivincita</button><p class="hint" id="oReT"></p><button class="big" id="oLeave" style="opacity:.85">Torna al menu</button></div>`);bar();
+}
+const _hdr=syncHeader;syncHeader=function(){_hdr();if(G&&G.net)$('#sub').textContent='A distanza';};
+const _exit=exitAsk;
+exitAsk=function(){
+  if(!(G&&G.net&&R0))return _exit();if($('#xconf'))return;
+  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.host?'La partita gira sul tuo telefono: se esci, si ferma finché non rientri.':'Puoi rientrare dal menu «Gioca a distanza».'}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
+};
+async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m);}catch(_){prompt('Copia questo testo:',t);}}
+async function recover(){
+  const m=$('#rcMsg'),c=($('#rcIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const say2=t=>{if(m)m.textContent=t;};
+  if(c.length!==12)return say2('Il codice ha 12 caratteri, per esempio ABCD-EFGH-JKLM.');
+  if(!N.uid||!conn)return say2('Sei senza linea: riprova tra poco.');
+  say2('Cerco il tuo giocatore…');
+  try{const v=(await ref('rec/'+c).get()).val();if(!v||!svImport(v.d))return say2('Codice non trovato: controlla di averlo scritto bene.');
+    LS.setItem('spells_from',c.slice(0,4)+'…');LS.removeItem('spells_rec');LS.removeItem('spells_reg');say2('Trovato! Riavvio…');await LS.flush();setTimeout(()=>location.reload(),700);
+  }catch(_){say2('Non riesco a collegarmi. Riprova.');}
+}
+document.addEventListener('click',ev=>{
+  const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
+  h('#oOpen',()=>onlineMenu())||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
+  ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
+  ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
+},true);
+const css=document.createElement('style');css.textContent=`
+#ntoast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);opacity:0;transition:.3s;z-index:90;background:#2a1f55;border:1px solid #e9c46a;color:#ffe9b0;border-radius:14px;padding:12px 18px;font-size:15px;max-width:86%;text-align:center;pointer-events:none}
+#ntoast.on{transform:translate(-50%,0);opacity:1}
+#netbar{position:fixed;left:0;right:0;top:0;z-index:60;background:#8a2f1c;color:#fff;text-align:center;padding:8px 12px;font-size:14px}
+#nblock{position:fixed;inset:0;z-index:200;background:#0b0716;display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px}
+#nblock .i{width:56px;height:56px;color:#ffe08a;margin:0}#nblock h2{color:#ffe08a;font-size:26px}
+.ncode{display:block;text-align:center;font:700 34px/1.3 Cinzel,Georgia,serif;letter-spacing:.06em;color:#ffe08a;background:#120c2a;border:2px dashed #a68232;border-radius:14px;padding:12px;margin:8px 0 14px;user-select:all;-webkit-user-select:all}
+.ncode.sm{flex:1;font-size:18px;margin:0;padding:8px}
+.nwait{animation:pkglow2 1.2s ease-in-out infinite alternate;color:#ffe08a!important;font-size:16px!important}@keyframes pkglow2{to{opacity:.4}}
+.oroom{display:flex;align-items:center;gap:12px;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 12px;margin:8px 0}.oroom .av,.oons .av{width:46px;height:46px;flex:none;font-size:18px}.oroom>div:nth-child(2){flex:1;min-width:0}.oroom b{display:block;color:#ffe08a;font-size:17px;overflow:hidden;text-overflow:ellipsis}.oroom small{color:#cbbf9d}.ovuoto{text-align:center;padding:14px;border:1px dashed #6b5a2a;border-radius:14px}
+.oroom small .i{width:13px;height:13px;vertical-align:-2px}.okn{border-color:#ffe08a;box-shadow:0 0 16px rgba(255,214,110,.35);flex-wrap:wrap}.okn .cdb.si{background:#1f7a46;border-color:#3cc47a}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;color:#f1e3b8;margin:10px 0 14px}.opt .i{width:26px;height:26px;margin:0;color:#ffe08a;flex:none}.opt span{flex:1}.opt b,.opt small{display:block}.opt b{font-size:16px}.opt small{color:#cbbf9d;font-size:13px}
+.opt>i{flex:none;width:50px;height:28px;border-radius:14px;background:#3a2d66;position:relative;transition:.2s}.opt>i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}.opt.on>i{background:#2f9d5d}.opt.on>i::after{left:25px}
+#modal ul{margin:4px 0 14px;padding-left:20px;color:#d8ccaa;font-size:14px;line-height:1.45}#modal li{margin:0 0 6px}#modal li b{color:#ffe08a}.ohow{margin:12px 0}.ohow summary{color:#ffe08a;padding:10px 0;font-size:15px}#oRT{margin-top:14px}
+.oons{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}.oons div{flex:none}.oons>div{width:62px;text-align:center}.oons .av{margin:0 auto 4px}.oons span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#oOpen:disabled,#oRe:disabled{opacity:.45}#modal .hint a{color:#ffe08a}`;document.head.appendChild(css);
+// il menu può essere già sullo schermo quando questo file si carica
+if($('#modal .pcard')&&!$('#oOpen'))startMenu();else if($('#pSave')&&!$('#rcIn'))profileScreen(ui.pedit);
+})();

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="icona-s.png"><link rel="apple-touch-icon" href="icona-s.png"><title>Spells - Gestione giocatori</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#120c26;color:#efe6cc;font:16px/1.45 system-ui,-apple-system,sans-serif}
+.w{max-width:680px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 60px}
+h1{font:700 26px/1.2 Georgia,serif;color:#ffe08a;margin:0 0 4px}.sub{color:#b9ad8d;margin:0 0 18px;font-size:14px}
+input[type=email],input[type=password],input[type=search]{width:100%;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid #a68232;background:#0c0819;color:#fff;margin:0 0 12px}
+button{font:600 15px system-ui,sans-serif;border-radius:11px;border:1px solid #5b4a8c;background:#2c2154;color:#fff;padding:11px 14px;min-height:44px}
+button.go{background:linear-gradient(#f0d078,#b98a2e);color:#241700;border-color:#ffe9a8}button.ok{background:#1f7a46;border-color:#3cc47a}button.no{background:#7a4a12;border-color:#d08a35}button.del{background:#7d1f1f;border-color:#cc5151}
+button:disabled{opacity:.5}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tabs{display:flex;gap:8px;overflow:auto;margin:0 0 12px}.tabs button{flex:none}.tabs .on{background:#ffe08a;color:#201400;border-color:#fff}
+.auto{display:flex;gap:12px;align-items:center;background:#1c1438;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:14px}.auto input{width:24px;height:24px;flex:none}
+.p{background:#1c1438;border:1px solid #3a2d66;border-radius:16px;padding:14px;margin:0 0 12px}.p.attesa{border-color:#ffe08a}
+.top{display:flex;gap:12px;align-items:center}.av{width:58px;height:58px;border-radius:50%;flex:none;border:2px solid #a68232;background:#3b56a8 center/cover;display:flex;align-items:center;justify-content:center;font:700 24px Georgia,serif}
+.nm{font-size:19px;font-weight:700;overflow-wrap:anywhere}.d{font-size:13px;color:#b9ad8d}.tag{margin-left:auto;font-size:12px;font-weight:700;border-radius:20px;padding:4px 10px;white-space:nowrap}
+.t-attesa{background:#ffe08a;color:#201400}.t-ok{background:#1f7a46}.t-no{background:#7d1f1f}
+.b{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.b button{flex:1 1 90px}.err{color:#ffb3a8;min-height:1.4em}.vuoto{text-align:center;color:#b9ad8d;padding:36px 10px}
+[hidden]{display:none!important}
+</style></head><body><div class="w">
+<h1>Gestione Spells</h1><p class="sub" id="chi">Solo per chi gestisce il gioco</p>
+<form id="login" hidden><input id="em" type="email" placeholder="Email" autocomplete="username" required aria-label="Email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password"><button class="go" style="width:100%">Entra</button><p class="err" id="err" role="alert"></p></form>
+<main id="app" hidden>
+<label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br>Spento: ogni nuovo giocatore aspetta il tuo sì per giocare a distanza.</span></label>
+<div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p><button id="out">Esci</button></main>
+</div>
+<script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script>
+<script>
+const $=i=>document.getElementById(i),C=window.SPELLS_FB;
+if(!C||!C.apiKey){$('chi').textContent='Manca il collegamento a Firebase (file config.js).';}else{
+firebase.initializeApp(C,'gestione');const app=firebase.app('gestione'),au=app.auth(),db=app.database();
+if(C.emu){au.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});db.useEmulator('127.0.0.1',9000);}
+let P={},S={},auto=false,tab='attesa',subs=[],arm=null;
+const stato=u=>S[u]==='ok'||S[u]==='no'?S[u]:auto?'ok':'attesa',NOME={attesa:'In attesa',ok:'Approvato',no:'Bloccato'};
+const okAv=a=>typeof a==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(a)||/^https:\/\/image\.pollinations\.ai\/[A-Za-z0-9%.,_~()!*?=&\/-]+$/.test(a));
+const quando=t=>t?new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
+const err=()=>{$('err2').textContent='Operazione non riuscita: controlla la linea e riprova.';};
+const act=pr=>{$('err2').textContent='';arm=null;pr.catch(err);draw();};
+function draw(){
+  const u=Object.keys(P),n={attesa:0,ok:0,no:0};u.forEach(k=>n[stato(k)]++);
+  $('tabs').replaceChildren(...[['attesa','In attesa'],['ok','Approvati'],['no','Bloccati'],['tutti','Tutti']].map(([k,t])=>{const b=el('button',tab===k?'on':'',`${t} (${k==='tutti'?u.length:n[k]})`);b.dataset.tab=k;b.onclick=()=>{tab=k;arm=null;draw();};return b;}));
+  const q=$('q').value.trim().toLowerCase();
+  const l=u.filter(k=>(tab==='tutti'||stato(k)===tab)&&String(P[k].name).toLowerCase().includes(q)).sort((a,b)=>(P[b].t||0)-(P[a].t||0));
+  $('list').replaceChildren(...(l.length?l.map(card):[el('p','vuoto',q?'Nessun giocatore con questo nome.':tab==='attesa'?'Nessun giocatore in attesa.':'Qui non c\'è nessuno.')]));
+}
+function card(k){
+  const p=P[k],s=stato(k),c=el('article','p '+s);c.dataset.uid=k;const t=el('div','top'),a=el('div','av');if(okAv(p.av))a.style.backgroundImage=`url("${p.av}")`;else a.textContent=String(p.name||'?')[0].toUpperCase();
+  const i=el('div');i.append(el('div','nm',p.name),el('div','d',(p.g==='f'?'Maga':'Mago')+' · '+(p.dev||'dispositivo sconosciuto')),el('div','d','Iscritto: '+quando(p.t)),el('div','d','Ultimo accesso: '+quando(p.last)));
+  if(p.from)i.append(el('div','d','Recuperato con il codice '+p.from+' (cambio telefono)'));
+  const same=Object.keys(P).filter(x=>x!==k&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
+  if(same.length)i.append(el('div','d','Attenzione: '+(same.some(x=>stato(x)==='no')?'c\'è un giocatore bloccato con lo stesso nome':'c\'è un altro giocatore con lo stesso nome')));
+  t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
+  const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
+  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
+  else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>act(db.ref('status/'+k).set('no')));bt('Elimina','del',()=>{arm=k;draw();});}
+  c.append(b);return c;
+}
+const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{f(s.val());draw();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
+au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});}});
+$('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{$('pw').value='';}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
+$('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();
+}
+</script></body></html>
