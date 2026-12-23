@@ -74,7 +74,7 @@ export default {
         if (!a || a === io) return out(400, { ok: false });
         const [f, nome, s] = await Promise.all([leggi(`sfide/${a}/${io}`), leggi(`players/${io}/name`), pubblico(`pg/${a}/s`)]);
         if (!f || !fresco(f.t) || !s) return out(200, { ok: false });
-        return tutti([s], { t: 'Spells', b: q.cr ? `${nome} ti sfida a Spells! Tocca per giocare tu, altrimenti tra qualche minuto gioca il tuo mago.` : `${nome} ti sfida a Spells! Tocca per giocare.`, n: 1, u: 'gioco', sf: 1, ttl: q.cr ? 300 : 600 });
+        return tutti([s], { t: 'Spells', b: q.cr ? `${nome} ti sfida a Spells! Hai due minuti per entrare, poi gioca il tuo mago.` : `${nome} ti sfida a Spells! Tocca per giocare.`, n: 1, u: 'gioco', sf: 1, ttl: q.cr ? 120 : 600 });
       }
       if (tipo === 'prova') {
         await leggi('msgi'); // msgi intero lo legge solo il gestore
