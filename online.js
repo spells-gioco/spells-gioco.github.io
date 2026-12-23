@@ -90,36 +90,59 @@ function hallOn(){ // elenco di chi è online e delle stanze aperte
   const h1=a.on('value',s=>{hall.online=s.val()||{};hallPaint();},()=>{}),h2=b.on('value',s=>{hall.lobby=s.val()||{};hallPaint();chSee();},()=>{});
   hallOff=()=>{a.off('value',h1);b.off('value',h2);hallOff=null;hall={online:{},lobby:{}};};
 }
+const busy=()=>!R0?0:R0.guest?(G&&G.net&&G.over?0:1):R0.ch?2:0;
+const stOf=o=>o.t===1?1:o.t===2?2:0;
+const stT=['libero','in partita','in attesa'];
 function meOnline(){ // mi faccio vedere online
-  if(!conn||!can())return;const m=mine(),k=JSON.stringify(m)+conn;if(k===onKey)return;onKey=k;const p=ref('online/'+N.uid);p.onDisconnect().remove();p.set({...m,t:TS}).catch(()=>{onKey='';});
+  if(!conn||!can())return;const m=mine(),bz=busy(),k=JSON.stringify(m)+conn+bz;if(k===onKey)return;onKey=k;const p=ref('online/'+N.uid);p.onDisconnect().remove();p.set({...m,t:bz||TS}).catch(()=>{onKey='';});
 }
 function hallPaint(){
-  const e=$('#oRooms');if(!e||hallPaint.busy)return;
+  {const lg=$('#olg');if(lg)lg.innerHTML=plGrid();}
+  const e=$('#oRooms');if(!e||hallPaint.busy){chWatch();return;}
   const L=Object.entries(hall.lobby).filter(([c,o])=>/^[A-Z]{3,10}-\d{3}$/.test(c)&&!CHR.test(c)&&o&&o.host!==N.uid).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,30);
   e.innerHTML=L.length?L.map(([c,o])=>`<div class="oroom">${avH(o)}<div><b>${esc(o.name)}</b><small>${o.priv===true?IC('lock')+'stanza privata':'aspetta un avversario'}</small></div><button class="cdb" data-oj="${c}" type="button">${o.priv===true?'Bussa':'Entra'}</button></div>`).join(''):'<p class="hint ovuoto">Nessuna stanza libera in questo momento. Aprine una tu!</p>';
   $('#oRT').textContent=L.length?`Stanze libere adesso: ${L.length}`:'Stanze libere adesso';
   const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o);
-  $('#oOn').innerHTML=`<p>Sfida chi è online${P.length?`: ${P.length}`:''}</p>${P.slice(0,30).map(([u,o])=>`<div class="oroom">${avH(o)}<div><b>${esc(o.name)}</b><small>online adesso</small></div><button class="cdb" data-osf="${u}" type="button">Sfida</button></div>`).join('')}${P.length?'':'<p class="hint">Adesso non c\'è nessun altro online. Mr Processore però c\'è sempre!</p>'}${mrCard()}`;
+  $('#oOn').innerHTML=`<p>Giocatori online: tocca una foto per sfidare</p>${plGrid()}`;chWatch();
 }
 /* ----- sfida diretta: una stanza privata riservata a un giocatore -----
    Il nome della stanza contiene la sigla dello sfidato: solo il suo gioco la riconosce e gli mostra l'invito. */
 const CHR=/^SF[A-Z]{8}-\d{3}$/;
 const sig=u=>{let o='';for(let k=1;k<=2;k++){let h=2166136261^k*7919;for(const ch of u)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;h^=h>>>13;h=Math.imul(h,2654435761)>>>0;for(let i=0;i<4;i++){o+=String.fromCharCode(65+h%26);h=Math.floor(h/26);}}return o;};
-let chNo={},chT=0;
+let chNo={},chT=0,chW={};
+function chWatch(){Object.keys(chW).forEach(u=>{const o=hall.online[u];if(!o)delete chW[u];else if(!stOf(o)){delete chW[u];SFX.turn();toast(clean(o.name)+' adesso è libero: puoi sfidarlo!');}});}
+function plGrid(){ // le foto di chi è online
+  const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o).sort((a,b)=>stOf(a[1])-stOf(b[1])).slice(0,40);
+  return `<div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, livello Immenso"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>sempre online</small></button></div>${P.length?'':'<p class="hint">Adesso non c\'è nessun altro online. Mr Processore però c\'è sempre!</p>'}`;
+}
+const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h}</div>`;document.body.appendChild(d);};
+const unsheet=()=>document.querySelectorAll('#ochi,#olist').forEach(x=>x.remove());
+function plList(){sheet('olist',`<h2>Giocatori online</h2><p>Tocca una foto per sfidare.</p><div id="olg">${plGrid()}</div><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);}
+function plAsk(u){ // ho toccato una foto
+  const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>';
+  if(u==='mr')return sheet('ochi',`<span class="av ph" style="background-image:url('${mrImg()}')"></span><h2>Sfidi Mr Processore?</h2><p>Accetta subito, sempre. Livello Immenso.</p><button class="big" data-osf="mr" type="button">Sfida Mr Processore</button>${no}`);
+  const o=hall.online[u];if(!o)return toast('Questo giocatore non è più online.');const n=esc(o.name),b=stOf(o);
+  if(b)return sheet('ochi',`${avH(o)}<h2>${n} è già impegnato</h2><p>${b===1?'Sta giocando un\'altra partita.':'Sta aspettando la risposta a un\'altra sfida.'}</p><button class="big" data-ow="${u}" type="button">Avvisami quando è libero</button>${no}`);
+  sheet('ochi',`${avH(o)}<h2>Sfidi ${n}?</h2><p>Gli arriva l'invito. Se accetta, si apre una stanza privata solo per voi due.</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`);
+}
 const chGet=()=>{try{return JSON.parse(LS.getItem('spells_sfida')||'null');}catch(_){return null;}};
 function chHide(){const e=$('#osfida');if(e)e.remove();}
 function chSee(){ // qualcuno mi ha sfidato?
   if(!N.uid||!can())return chHide();const me='SF'+sig(N.uid)+'-';
-  const L=Object.entries(hall.lobby).filter(([c,o])=>c.startsWith(me)&&o&&o.host!==N.uid&&!chNo[c]&&hall.online[o.host]).sort((a,b)=>(b[1].t||0)-(a[1].t||0))[0];
-  const e=$('#osfida');if(!L)return chHide();const [c,o]=L;if(e&&e.dataset.c===c)return;chHide();
-  if(R0&&R0.guest&&!(G&&G.net&&G.over))return chAns(c,false,'#occupato');
+  let A=Object.entries(hall.lobby).filter(([c,o])=>c.startsWith(me)&&o&&o.host!==N.uid&&!chNo[c]&&hall.online[o.host]).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
+  const e=$('#osfida'),bz=busy();
+  if(bz===1){chHide();return A.forEach(([c])=>chAns(c,false,'#occupato'));}
+  if(bz===2){chHide();return A.forEach(([c,o])=>{if(o.host!==R0.ch.u)chAns(c,false,'#attesa');else if(N.uid<o.host)chAns(c,true);});} // ci siamo sfidati a vicenda: si parte
+  if(!A.length)return chHide();if(e&&A.some(([c])=>c===e.dataset.c))return;chHide();const [c,o]=A[0];
   const d=document.createElement('div');d.id='osfida';d.dataset.c=c;d.setAttribute('role','alertdialog');
   d.innerHTML=`<div>${avH(o)}<h2>${esc(o.name)} ti sfida!</h2><p>Uno contro uno, adesso.</p><button class="big" data-osa="1" type="button">Accetta la sfida</button><button class="big" data-osa="0" type="button" style="margin-top:8px;opacity:.85">Non ora</button></div>`;
   document.body.appendChild(d);SFX.turn();try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(_){}
 }
-function chAns(c,si,why){chNo[c]=1;chHide();if(si){document.querySelectorAll('#xconf').forEach(x=>x.remove());return joinRoom(c);}
+function chAns(c,si,why){chNo[c]=1;chHide();if(si){unsheet();document.querySelectorAll('#xconf').forEach(x=>x.remove());if(R0){const o=R0;if(o.guest){o.left=true;ref('rooms/'+o.c+'/pres/'+N.uid).set('via').catch(()=>{});}else if(o.host){o.left=true;stopRoom();ref('rooms/'+o.c).remove().catch(()=>{});}}return joinRoom(c);}setTimeout(chSee,300);
   const q=ref('rooms/'+c+'/knock/'+N.uid);q.set({name:why||'#no',t:TS}).catch(()=>{});}
 async function challenge(u){
+  unsheet();if(u==='mr'){if(R0)leaveRoom();mrGo();toast('Mr Processore ha accettato la sfida!');return;}
+  if(hall.online[u]&&stOf(hall.online[u]))return plAsk(u);
   const o=hall.online[u];if(!o)return onlineMenu('Questo giocatore non è più online.');
   const w={u,name:clean(o.name)};if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u));
 }
@@ -127,7 +150,7 @@ function chWait(r){const w=r.ch;
   showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
   clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},30000);}
 function chEnd(r,m){r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();onlineMenu(m);}
-const HOW=`<ul><li><b>Sfida</b> chi è online: gli compare il tuo invito e, se accetta, giocate subito.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
+const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
 function onlineMenu(msg){
   const r=LS.getItem('spells_room');hallOn();
   showModal(`<h2>Gioca a distanza</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
@@ -145,6 +168,7 @@ const invite=c=>`Ti sfido a Spells! Apri questo link per entrare nella mia stanz
 function waitScreen(r){
   showModal(`<h2>La tua stanza</h2><p class="hint nwait" id="oW"></p><div id="oKn" aria-live="polite"></div>
   <button id="oPrivT" type="button" class="opt" role="switch"></button>
+  <button class="big" id="oPl" type="button">${IC('chat')}Cerca giocatore online</button><p class="hint">Tocchi la sua foto e gli mandi la sfida: la stanza diventa privata, solo per voi due.</p>
   <p>Come funziona</p>${HOW}
   <p>Vuoi avvisare un amico?</p><div class="pbtns"><button id="oWa" type="button">${IC('chat')}WhatsApp</button><button id="oCp" type="button">${IC('clip')}Copia l'invito</button></div>
   <div class="pbtns"><button id="pRules" type="button">${IC('book')}Regolamento del gioco</button></div>
@@ -182,7 +206,7 @@ function stopRoom(){
   if(!R0)return;const r=R0;R0=null;N.room=null;r.off.forEach(f=>f());
   if(r.open){const l=ref('lobby/'+r.c);l.onDisconnect().cancel();l.remove().catch(()=>{});}
   const p=ref('rooms/'+r.c+'/pres/'+N.uid);p.onDisconnect().cancel();if(!r.left)p.set(false).catch(()=>{});
-  const b=$('#netbar');if(b)b.remove();
+  const b=$('#netbar');if(b)b.remove();meOnline();setTimeout(chSee,300);
 }
 function showLobby(r){const l=ref('lobby/'+r.c);l.onDisconnect().remove();l.set({host:N.uid,...mine(),priv:!!r.priv,t:TS}).catch(()=>toast('Non riesco a mostrare la stanza agli altri.'));}
 function leaveRoom(){if(R0){const r=R0;r.left=true;ref('rooms/'+r.c+'/pres/'+N.uid).set('via').catch(()=>{});if(r.host&&!r.guest)ref('rooms/'+r.c).remove().catch(()=>{});}LS.removeItem('spells_room');startMenu();}
@@ -222,8 +246,8 @@ async function openRoom(c){
   const r=R0={c,host:host===N.uid,off:[],evs:{},pv:{},wake:[],opp:null,oppUid:null,L:0,info:null};N.room=c;presence();
   const kick=()=>{const w=r.wake;r.wake=[];w.forEach(f=>f());};r.kick=kick;
   r.open=r.host&&LS.getItem('spells_open')===c;r.priv=r.host&&(await ref('rooms/'+c+'/priv').get()).val()===true;if(my!==gid||R0!==r)return;
-  if(r.host){r.ch=CHR.test(c)?chGet():null;if(r.ch)chWait(r);else waitScreen(r);on(r,'knock','value',s=>{if(r.ch){const K=s.val()||{};if(r.guest)return;Object.keys(K).forEach(u=>{if(u!==r.ch.u)return answer(u,false);const n=K[u].name;if(n==='#no'||n==='#occupato')chEnd(r,r.ch.name+(n==='#no'?' non può giocare adesso.':' sta già giocando.'));else answer(u,true);});return;}const o=r.knock||{};r.knock=s.val()||{};const nw=Object.keys(r.knock).filter(u=>!o[u]);if(nw.length&&!r.guest){nw.forEach(u=>{if(r.ansd)delete r.ansd[u];});if(r.priv){SFX.turn();toast(clean(r.knock[nw[0]].name)+' vuole entrare nella tua stanza');try{navigator.vibrate&&navigator.vibrate(200);}catch(_){}}else nw.forEach(u=>answer(u,true));}waitPaint(r);});}else showModal('<h2>Ci siamo quasi…</h2><p>Mi collego alla partita.</p>');
-  on(r,'guest','value',s=>{const g=s.val();r.guest=g;if(r.open){const l=ref('lobby/'+c);if(g){LS.setItem('spells_open','');r.open=false;l.onDisconnect().cancel();l.remove().catch(()=>{});SFX.win&&SFX.turn();}else showLobby(r);}r.oppUid=r.host?g:host;if(g&&r.host)startServer(r);kick();});
+  if(r.host){r.ch=CHR.test(c)?chGet():null;if(r.ch)chWait(r);else waitScreen(r);on(r,'knock','value',s=>{if(r.ch){const K=s.val()||{};if(r.guest)return;Object.keys(K).forEach(u=>{if(u!==r.ch.u)return answer(u,false);const n=K[u].name;if(n[0]==='#')chEnd(r,r.ch.name+(n==='#occupato'?' è già impegnato in un\'altra partita.':n==='#attesa'?' sta aspettando la risposta a un\'altra sfida.':' non può giocare adesso.'));else answer(u,true);});return;}const o=r.knock||{};r.knock=s.val()||{};const nw=Object.keys(r.knock).filter(u=>!o[u]);if(nw.length&&!r.guest){nw.forEach(u=>{if(r.ansd)delete r.ansd[u];});if(r.priv){SFX.turn();toast(clean(r.knock[nw[0]].name)+' vuole entrare nella tua stanza');try{navigator.vibrate&&navigator.vibrate(200);}catch(_){}}else nw.forEach(u=>answer(u,true));}waitPaint(r);});}else showModal('<h2>Ci siamo quasi…</h2><p>Mi collego alla partita.</p>');
+  meOnline();on(r,'guest','value',s=>{const g=s.val();r.guest=g;if(g)unsheet();meOnline();chSee();if(r.open){const l=ref('lobby/'+c);if(g){LS.setItem('spells_open','');r.open=false;l.onDisconnect().cancel();l.remove().catch(()=>{});SFX.win&&SFX.turn();}else showLobby(r);}r.oppUid=r.host?g:host;if(g&&r.host)startServer(r);kick();});
   on(r,'info','value',s=>{r.info=s.val()||{};const o=r.info[r.oppUid];if(o&&G&&G.net&&okAv(o.av)&&clean(o.name)===G.players[1].name&&ui_botAv[G.players[1].name]!==o.av){ui_botAv[G.players[1].name]=o.av;render();}kick();});
   ref('rooms/'+c+'/info/'+N.uid).set(mine()).catch(()=>{}); // rientrando aggiorno nome e foto
   on(r,'pres','value',s=>{const v=s.val()||{};r.opp=r.oppUid?v[r.oppUid]:null;if(r.oppUid==null&&s.val()){r.presAll=v;}r.presAll=v;bar();kick();});
@@ -309,7 +333,7 @@ async function step(r,my,e,s,pv,q){
     const o=r.info[r.oppUid],on=clean(o.name,'Avversario');
     G={players:[{name:clean(myName(),'Tu'),hand:Object.values(pv),field:emptyField()},{name:on,hand:['x','x','x'],field:emptyField()}],deck:Array(44).fill('x'),discard:[],turn:loc(r,e.first),over:false,winner:null,winKind:null,log:[],turns:0,fx:null,reshuffled:false,level:'online',teams:null,net:true};
     if(okAv(o.av))ui_botAv[on]=o.av;else delete ui_botAv[on];
-    ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;ui.thinking=null;ui.dealHide=!q;ui.dealt=null;hideModal();syncHeader();bar();
+    ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;ui.thinking=null;ui.dealHide=!q;ui.dealt=null;hideModal();syncHeader();bar();meOnline();
     if(q){render();return;}
     setStatus('Si tira il dado per decidere chi inizia…');render();
     await dice(my,e.rolls,r);if(my!==gid)return;
@@ -392,6 +416,7 @@ function dice(my,rolls,r){return (async()=>{
   hideModal();
 })();}
 function netFinish(r){
+  meOnline();
   {const bx=$('#bExit');if(bx)bx.hidden=true;}
   const me=G.winner===0,w=G.players[G.winner],kind=G.winKind==='set'?'tutti e 5 i colori':`5 maghi ${INFO[G.winKind.split(':')[1]].name.toLowerCase()}`;
   const title=me?'Hai vinto!':w.name+' ha vinto';setStatus(title);render();if(me){SFX.win();confetti();}else SFX.lose();
@@ -416,7 +441,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('[data-ox]',e=>e.closest('.osheet').remove())||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -424,7 +449,10 @@ document.addEventListener('click',ev=>{
 const css=document.createElement('style');css.textContent=`
 #ntoast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);opacity:0;transition:.3s;z-index:90;background:#2a1f55;border:1px solid #e9c46a;color:#ffe9b0;border-radius:14px;padding:12px 18px;font-size:15px;max-width:86%;text-align:center;pointer-events:none}
 #ntoast.on{transform:translate(-50%,0);opacity:1}
-#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#osfida .av,.ochw .av{width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.ochw{text-align:center;margin:10px 0}.ochw b{color:#ffe08a;font-size:18px}
+.osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
+.osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div{max-height:84vh;overflow-y:auto}
+.ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}
+.ochw{text-align:center;margin:10px 0}.ochw b{color:#ffe08a;font-size:18px}
 #netbar{position:fixed;left:0;right:0;top:0;z-index:60;background:#8a2f1c;color:#fff;text-align:center;padding:8px 12px;font-size:14px}
 #nblock{position:fixed;inset:0;z-index:200;background:#0b0716;display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px}
 #nblock .i{width:56px;height:56px;color:#ffe08a;margin:0}#nblock h2{color:#ffe08a;font-size:26px}
