@@ -675,12 +675,13 @@ let clC={};try{risQ=JSON.parse(LS.getItem('spells_ris')||'[]');}catch(_){}
 function garaVia(){const g=garaIo(),o=garaLeggi();if(!g||G.turns<(g.x?1:3)||LS.getItem('spells_gfin')===garaId(g)||garaId(g)===garaId(o))return;if(o)risMetti(o,false,'a');LS.setItem(GK,JSON.stringify(g));} // da qui in poi chi abbandona perde
 function garaFine(win,come){const g=garaIo(),o=garaLeggi();if(garaId(g)===garaId(o))LS.removeItem(GK);if(g&&LS.getItem('spells_gfin')!==garaId(g)){LS.setItem('spells_gfin',garaId(g));return risMetti(g,win,come||'f');}}
 function garaPersa(){const o=garaLeggi();if(!o)return;LS.removeItem(GK);LS.setItem('spells_gfin',garaId(o));return risMetti(o,false,'a');}
-function risMetti(g,win,come){clC={};podT=0;risQ.push({g,w:win?1:0,f:come,p:0});risQ=risQ.slice(-20);LS.setItem('spells_ris',JSON.stringify(risQ));return risManda();}
+function risMetti(g,win,come){clC={};podT=0;risQ.push({g,w:win?1:0,f:come,p:0,id:db.ref().push().key,m:g.m||mese(Date.now())});risQ=risQ.slice(-20);LS.setItem('spells_ris',JSON.stringify(risQ));return risManda();}
 async function risManda(){
   if(risB||!N.uid||!can()||!conn)return;risB=true;const resto=[];
-  for(const q of risQ.splice(0)){const g=q.g,m=g.m||mese(Date.now()),z={k:q.f||'f',x:!!g.x,t:TS};let ok;
+  for(const q of risQ.splice(0)){const g=q.g,m=q.m||g.m||mese(Date.now()),z={k:q.f||'f',x:!!g.x,t:TS};let ok;
     if(g.k==='o')ok=await tenta(ref(`ris/${m}/o/${g.c}/${g.n}`).set({a:g.a,b:g.b,v:q.w?g.io:g.io==='a'?'b':'a',...z})); // la scrive il primo dei due telefoni, l'altro trova già la riga
-    else ok=await tenta(db.ref().update({[`ris/${m}/c/${N.uid}/${db.ref().push().key}`]:{b:g.b,v:q.w?'a':'b',...z},['risu/'+N.uid]:TS}));
+    else ok=await tenta(db.ref().update({[`ris/${m}/c/${N.uid}/${q.id||(q.id=db.ref().push().key)}`]:{b:g.b,v:q.w?'a':'b',...z},['risu/'+N.uid]:TS}));
+    if(!ok&&g.k==='c')try{if((await ref(`ris/${m}/c/${N.uid}/${q.id}`).get()).exists())ok=true;}catch(_){} // era già arrivato: ogni partita ha un numero suo e si scrive una volta sola
     if(!ok&&g.k==='c'&&q.p<6)resto.push({...q,p:q.p+1});}
   risQ=[...resto,...risQ];LS.setItem('spells_ris',JSON.stringify(risQ));risB=false;clC={};podT=0;if(risQ.length)setTimeout(risManda,65000);
 }
@@ -721,7 +722,7 @@ async function vale(g){ // quante partite a punti hanno già fatto oggi
 const prima=v=>v.x?(v.n?(v.sfido?'Hai già fatto la sfida a punti di oggi contro un creatore. Potete giocare, ma questa non dà punti.':'Questa partita non dà punti: chi ti sfida ha già fatto la sua sfida di oggi.'):v.alto?'Sfida del giorno contro un creatore: se vinci +10 punti, se perdi −5.':'Partita a punti: 3 se vinci, 1 se perdi.')
   :v.n>=2?'Oggi avete già fatto 2 partite a punti. Potete giocare, ma questa non dà punti.':v.n?'Ultima partita a punti di oggi tra voi: 3 se vinci, 1 se perdi.':'Partita a punti: 3 se vinci, 1 se perdi. Dopo questa, oggi ne avete ancora una.';
 const dopo=(v,win,ab)=>{if(v.x?v.n:v.n>=2)return v.x?'Questa partita non dava punti. Da domani si ricomincia.':'Bella partita! Oggi tra voi due i punti sono finiti. Da domani si ricomincia.';
-  const s=win?(ab?2:v.x&&v.alto?10:3):v.x&&v.alto?-5:ab?0:1;return s===0?'Nessun punto in classifica':(s<0?'−'+(-s):'+'+s)+(s===1?' punto':' punti')+' in classifica'+(!v.x&&v.n===1?'. Oggi tra voi due i punti finiscono qui.':'');};
+  const s=win?(ab?2:v.x&&v.alto?10:3):v.x&&v.alto?-5:ab?0:1;return s===0?'Nessun punto in classifica':(s<0?'−'+(-s):'+'+s)+(s===1?' punto':' punti')+' in classifica'+(v.x?'':v.n===1?'. Era la seconda di oggi tra voi: i punti finiscono qui.':'. Oggi con questo giocatore te ne resta una a punti.');};
 const presto=(q,ms)=>Promise.race([q,new Promise((_,f)=>setTimeout(()=>f(new Error('tardi')),ms))]);
 let valO={id:'',q:null};
 function valDi(g){const id=garaId(g);if(valO.id!==id)valO={id,q:presto(vale(g),6000).catch(()=>null)};return valO.q;}
