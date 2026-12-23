@@ -1311,7 +1311,7 @@ function syncHeader(){
   $('#bSnd').innerHTML=IC(!ui.snd?'mute':ui.mus===false?'fxs':'sound');$('#bSnd').setAttribute('aria-label',!ui.snd?'Audio spento':ui.mus===false?'Solo effetti, senza musica':'Musica ed effetti');
   $('#bFast').classList.toggle('on',ui.fast);
   $('#bExit').hidden=!(G&&!G.over);
-  $('#sub').textContent=G?(G.level==='immenso'?'A distanza':`${LEVEL_INFO[G.level].label} · ${G.players.length} giocatori${G.teams?' · squadre':''}`):'';
+  $('#sub').textContent=G?(G.level==='immenso'?'Online':`${LEVEL_INFO[G.level].label} · ${G.players.length} giocatori${G.teams?' · squadre':''}`):'';
 }
 
 /* ===== Animazioni ===== */
@@ -2148,7 +2148,7 @@ function exitAsk(){
   o.innerHTML=`<div class="xp"><h2>Esci dallo scontro?</h2><p>${tg?'Il torneo resta salvato: potrai riprenderlo dal menu (questa sfida ricomincia da capo).':'La partita resta salvata: potrai riprenderla dal menu.'}</p><div class="choices"><button id="xSave">Esci e salva</button>${tg?'<button id="xAb">Abbandona il torneo</button>':'<button id="xNo2">Esci senza salvare</button>'}<button id="xBack" class="ghost">Continua a giocare</button></div></div>`;
   document.body.appendChild(o);SFX.modal();
 }
-Object.defineProperty(LEVEL_INFO,'immenso',{value:{label:'A distanza',desc:''},enumerable:false});
+Object.defineProperty(LEVEL_INFO,'immenso',{value:{label:'Online',desc:''},enumerable:false});
 /* ===== Salvataggio e dati ===== */
 function svExport(){const o={};SVKEYS.forEach(k=>{try{const v=LS.getItem(k);if(v!=null)o[k]=v;}catch(_){}});return 'SPELLS1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));}
 function svImport(txt){

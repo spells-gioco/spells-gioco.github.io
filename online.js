@@ -1,4 +1,4 @@
-/* ===== Spells: registrazione giocatori e partita a distanza ===== */
+/* ===== Spells: registrazione giocatori e partita online ===== */
 (()=>{
 const CFG=window.SPELLS_FB;
 if(!CFG||!CFG.apiKey||!window.firebase)return;
@@ -48,7 +48,7 @@ au.onAuthStateChanged(async u=>{
   if(!u){au.signInAnonymously().catch(()=>{N.err='rete';paint();});return;}
   if(u.uid===N.uid)return;if(await passo())return;N.uid=u.uid;
   const up=()=>{if(loaded<3)loaded++;check();};
-  ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok')toast('Sei stato approvato: ora puoi giocare a distanza!');up();});
+  ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok')toast('Sei stato approvato: ora puoi giocare online!');up();});
   ref('config/auto').on('value',s=>{N.auto=s.val()===true;up();});
   ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();ntfOn();
 });
@@ -76,7 +76,7 @@ const _menu=startMenu;
 startMenu=function(){
   knockStop();stopRoom();_menu();
   const pc=$('#mAnch');
-  if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca a distanza</button><p class="hint" id="oSt"></p>
+  if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca online</button><p class="hint" id="oSt"></p>
   <div class="oinv"><b>Invita un amico a giocare</b><span>Mandagli il link: crea il suo giocatore e vi sfidate.</span><div class="pbtns"><button id="oShare" type="button">${IC('chat')}Invita</button><button id="oLink" type="button">${IC('clip')}Copia il link</button></div></div>
   <div id="oMz" hidden><div class="omazzo"><img src="img/mazzo.jpg" alt="Sacchetto nero, mazzo di carte Spells e cinque carte dei maghi" width="1040" height="507"><b>Ti piace Spells?<br>Chiedi il mazzo vero!</b><span>Le carte da tenere in mano, con il loro sacchetto.</span><button class="big" id="oVoglio" type="button">Lo voglio</button></div>
   <button class="big" id="oScrivi" type="button" style="margin:0 0 14px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button></div>`);
@@ -175,7 +175,7 @@ function chEnd(r,m){r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.remo
 const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
 function onlineMenu(msg){
   const r=LS.getItem('spells_room');hallOn();
-  showModal(`<h2>Gioca a distanza</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
+  showModal(`<h2>Gioca online</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
   ${r?`<button class="big" id="oBackR" style="margin-bottom:12px">${IC('play')}Rientra nella tua partita</button>`:''}
   <button class="big" id="oFind">Cerca stanze</button><p id="oRT">Stanze libere adesso</p><div id="oRooms"></div>
   <button class="big" id="oNew" style="margin-top:10px">Apri una stanza</button><p class="hint">Tutti i giocatori approvati la vedono e il primo che entra gioca contro di te.</p>
@@ -433,7 +433,7 @@ async function startServer(r){
 }
 
 /* ----- giocatore: identico sui due telefoni, segue gli eventi ----- */
-Object.defineProperty(LEVEL_INFO,'online',{value:{label:'A distanza',desc:''},enumerable:false});
+Object.defineProperty(LEVEL_INFO,'online',{value:{label:'Online',desc:''},enumerable:false});
 async function pump(r,my){
   while(R0===r&&my===gid){
     const n=r.L+1;
@@ -547,11 +547,11 @@ function netFinish(r){
   showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>${title}</h2><p>${me?'Hai':w.name+' ha'} messo in campo ${kind}.</p><div class="wf">${COLORS.map(c=>miniHTML(G.winner,c)).join('')}</div>
   <button class="big" id="oRe">Rivincita</button><p class="hint" id="oReT"></p><button class="big" id="oLeave" style="opacity:.85">Torna al menu</button></div>`);bar();
 }
-const _hdr=syncHeader;syncHeader=function(){_hdr();if(G&&G.net)$('#sub').textContent='A distanza';};
+const _hdr=syncHeader;syncHeader=function(){_hdr();if(G&&G.net)$('#sub').textContent='Online';};
 const _exit=exitAsk;
 exitAsk=function(){
   if(!(G&&G.net&&R0))return _exit();if($('#xconf'))return;
-  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.host?'La partita gira sul tuo telefono: se esci, si ferma finché non rientri.':'Puoi rientrare dal menu «Gioca a distanza».'}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
+  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.host?'La partita gira sul tuo telefono: se esci, si ferma finché non rientri.':'Puoi rientrare dal menu «Gioca online».'}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
 };
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m);}catch(_){prompt('Copia questo testo:',t);}}
 async function recover(){
