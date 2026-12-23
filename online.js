@@ -311,7 +311,9 @@ const _me=meMenu;
 meMenu=function(){
   if(R0||KN)return toast('Prima chiudi la stanza con la X.');
   if(msNew())return msgScreen();
-  _me();const b=$('#modal #tBack');if(b&&MS)b.insertAdjacentHTML('beforebegin',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>${ntfPuo()?`<button class="big" id="oNtf" type="button" style="margin-top:8px">Attiva le notifiche</button>`:''}`);msgPaint();
+  _me();{const m=document.querySelector('#modal .mecard');if(m&&LS.getItem('spells_reg'))m.insertAdjacentHTML('afterend',`<p>Il tuo codice di recupero</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div><p class="hint">Serve per ritrovare il giocatore se cambi telefono. Non darlo a nessuno.</p>`);
+    const t=$('#modal #tBack');if(t)t.insertAdjacentHTML('beforebegin',`<p style="margin-top:14px">Hai il codice di un altro tuo giocatore?</p><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="Codice di recupero"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg" role="status"></p>`);}
+  const b=$('#modal #tBack');if(b&&MS)$('#modal #svOpen').insertAdjacentHTML('afterend',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>${ntfPuo()?`<button class="big" id="oNtf" type="button" style="margin-top:8px">Attiva le notifiche</button>`:''}`);msgPaint();
 };
 /* appena si apre il gioco: guarda che il team ti ha risposto */
 function msgPop(){
@@ -613,6 +615,7 @@ async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m);}ca
 async function recover(){
   const m=$('#rcMsg'),c=($('#rcIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const say2=t=>{if(m)m.textContent=t;};
   if(c.length!==12)return say2('Il codice ha 12 caratteri, per esempio ABCD-EFGH-JKLM.');
+  if(hasProfile()){if(c===recCode())return say2('È già il codice di questo giocatore.');if(recover.ok!==c){recover.ok=c;return say2('Attenzione: su questo telefono «'+clean(myName())+'» verrà sostituito dal giocatore di quel codice. Premi ancora Recupera per confermare.');}}
   if(!N.uid||!conn)return say2('Sei senza linea: riprova tra poco.');
   say2('Cerco il tuo giocatore…');
   try{const v=(await ref('rec/'+c).get()).val();if(!v||!svImport(v.d))return say2('Codice non trovato: controlla di averlo scritto bene.');
