@@ -32,7 +32,7 @@ textarea{width:100%;font:17px/1.4 system-ui,sans-serif;padding:12px 14px;border-
 <div class="sez"><button id="sG" class="on">Giocatori</button><button id="sM">Messaggi<span class="bad" id="nM" hidden></span></button></div>
 <section id="vM" hidden><div class="avv" id="avv"></div><div class="due" id="mt"></div><div id="ml"></div><div id="mc" hidden></div></section>
 <section id="vG">
-<label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br>Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online.</span></label>
+<label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br><span id="autoT">Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online.</span></span></label>
 <div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p></section><p class="err" id="err3" role="alert"></p><button id="out">Esci</button></main>
 </div>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script>
@@ -68,7 +68,7 @@ function card(k){
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
   if(crA===k){b.append(el('div','d',CR[k]?'Quale carta limitata dai a '+p.name+'?':'Nomini '+p.name+' creatore del gioco. Quale carta limitata gli dai? Le altre se le sblocca con il codice o vincendo un torneo.'));Object.keys(CRN).forEach(c=>bt(CRN[c]+(CR[k]===c?' (adesso)':''),'k-c-'+c,()=>{crA=null;act(db.ref('creatori/'+k).set(c));}));if(CR[k])bt('Togli creatore','no',()=>{crA=null;act(db.ref('creatori/'+k).set(null));});bt('Annulla','',()=>{crA=null;draw();});}
   else if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(p.rec&&!Object.keys(P).some(x=>x!==k&&P[x].rec===p.rec))m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
-  else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};m['status/'+k]='no';if(CR[k])m['creatori/'+k]=null;act(db.ref().update(m));});if(s==='ok'&&!crErr){bt(CR[k]?'Creatore: cambia':'Nomina creatore',CR[k]?'':'go',()=>{crA=k;draw();});}bt('Elimina','del',()=>{arm=k;draw();});}
+  else{if(s!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};m['status/'+k]='no';if(CR[k])m['creatori/'+k]=null;act(db.ref().update(m));});if(s==='ok'&&!crErr){bt(CR[k]?'Creatore: cambia':'Nomina creatore',CR[k]?'':'go',()=>{crA=k;draw();});}bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
 /* ----- messaggi ----- */
@@ -118,7 +118,14 @@ async function chiama(tipo,o){if(!C.w)return false;try{const q=await fetch(C.w,{
 /* elenco dei giocatori approvati, per vedere online e offline nel gioco: aggiungo chi manca e tolgo chi non c'è più */
 let EL=null,elF='',CR={},crErr=false,crA=null;const CRN={rosso:'Mago Rosso',verde:'Mago Verde',blu:'Mago Blu'};
 const mini=a=>new Promise(r=>{if(!okAv(a))return r(null);if(!/^data:/.test(a))return r(a);const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),m=Math.min(i.width,i.height);g.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);r(c.toDataURL('image/jpeg',.72));}catch(_){r(null);}};i.onerror=()=>r(null);i.src=a;});
+/* con l'approvazione automatica accesa segno subito come approvato chi si è iscritto: così lo resta anche se poi la spengo */
+let apF='';
+function approvaTutti(){
+  if(!auto||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};for(const k of Object.keys(P))if(S[k]!=='ok'&&S[k]!=='no')m['status/'+k]='ok';
+  const f=Object.keys(m).sort().join();if(!f||f===apF)return;apF=f;db.ref().update(m).catch(()=>{apF='';});
+}
 async function elenco(){
+  approvaTutti();
   if(!EL||!arr.msg||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
   for(const k of Object.keys(EL))if(!P[k]||stato(k)!=='ok')m['elenco/'+k]=null;
   for(const k of Object.keys(P))if(stato(k)==='ok'&&!EL[k]){const o={name:P[k].name,l:P[k].last||P[k].t||1,n:false},a=await mini(P[k].av);if(a&&a.length<16000)o.av=a;m['elenco/'+k]=o;}
@@ -169,7 +176,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawM();})
 const arrG={};
 const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{arrG[p]=1;f(s.val());draw();drawM();elenco();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
 au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};M={};I={};V={};apri=null;const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
-  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};draw();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;$('autoT').textContent=auto?'Acceso: chi si iscrive gioca online subito. Puoi sempre bloccarlo.':'Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online. Chi è già approvato resta approvato.';});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};draw();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
 try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
 $('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
 $('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();
