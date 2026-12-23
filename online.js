@@ -223,7 +223,7 @@ function sfPop(){
 }
 setInterval(sfPop,1300);
 function chWait(r){const w=r.ch;
-  if(w.cr)return showModal(`<h2>Sfida a un creatore</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b><p class="crn">Creatore del gioco</p></div><p class="hint nwait">Sfida mandata: la partita comincia da sola.</p><p class="hint">Può volerci qualche minuto, al massimo cinque. Resta su questa schermata.</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
+  if(w.cr)return showModal(`<h2>Sfida a un creatore</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b><p class="crn">Creatore del gioco</p></div><p class="hint nwait">Sfida mandata! Resta in questa schermata, per attendere il giocatore…</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
   showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">${w.off?'Resta su questa schermata: appena apre il gioco e accetta, la partita comincia da sola.':'Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.'}</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
   clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},45000);}
 function chEnd(r,m){if(r.ch&&r.ch.cr){if(!r.crNo){r.crNo=1;r.crT=Math.min(r.crT||1/0,Date.now()+4000+Math.random()*8000);}return;}r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();onlineMenu(m);}
@@ -643,13 +643,13 @@ const css=document.createElement('style');css.textContent=`
 #modal .mwait{border:1px dashed #a68232;border-radius:14px;padding:12px;font-size:15px;line-height:1.4;color:#d8ccaa}.mwait b{color:#ffe08a}
 #msX{width:100%;box-sizing:border-box;font:16px/1.4 system-ui,sans-serif;border-radius:12px;border:1px solid #a68232;background:#0c0819;color:#fff;padding:12px;margin:10px 0 6px;resize:vertical;user-select:text;-webkit-user-select:text}
 #oMz[hidden],#msW[hidden],.nbad[hidden]{display:none!important}
-.ochw{text-align:center;margin:10px 0}.ochw b{color:#ffe08a;font-size:18px}
+.ochw{text-align:center;margin:10px 0}.ochw b{display:block;margin-bottom:7px;color:#ffe08a;font-size:18px}
 #netbar{position:fixed;left:0;right:0;top:0;z-index:60;background:#8a2f1c;color:#fff;text-align:center;padding:8px 12px;font-size:14px}
 #nblock{position:fixed;inset:0;z-index:200;background:#0b0716;display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px}
 #nblock .i{width:56px;height:56px;color:#ffe08a;margin:0}#nblock h2{color:#ffe08a;font-size:26px}
 .ncode{display:block;text-align:center;font:700 34px/1.3 Cinzel,Georgia,serif;letter-spacing:.06em;color:#ffe08a;background:#120c2a;border:2px dashed #a68232;border-radius:14px;padding:12px;margin:8px 0 14px;user-select:all;-webkit-user-select:all}
 .ncode.corto{white-space:nowrap;letter-spacing:.02em;flex:1;font-size:18px;margin:0;padding:8px}
-.nwait{animation:pkglow2 1.2s ease-in-out infinite alternate;color:#ffe08a!important;font-size:16px!important}@keyframes pkglow2{to{opacity:.4}}
+#modal .nwait,.nwait{animation:pkglow2 1.2s ease-in-out infinite alternate;color:#ffe08a!important;font-size:16px!important}@keyframes pkglow2{to{opacity:.4}}
 .oroom{display:flex;align-items:center;gap:12px;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 12px;margin:8px 0}.oroom .av,.oons .av{width:46px;height:46px;flex:none;font-size:18px}.oroom>div:nth-child(2){flex:1;min-width:0}.oroom b{display:block;color:#ffe08a;font-size:17px;overflow:hidden;text-overflow:ellipsis}.oroom small{color:#cbbf9d}.ovuoto{text-align:center;padding:14px;border:1px dashed #6b5a2a;border-radius:14px}
 .oroom small .i{width:13px;height:13px;vertical-align:-2px}.okn{border-color:#ffe08a;box-shadow:0 0 16px rgba(255,214,110,.35);flex-wrap:wrap}.okn .cdb.si{background:#1f7a46;border-color:#3cc47a}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;color:#f1e3b8;margin:10px 0 14px}.opt .i{width:26px;height:26px;margin:0;color:#ffe08a;flex:none}.opt span{flex:1}.opt b,.opt small{display:block}.opt b{font-size:16px}.opt small{color:#cbbf9d;font-size:13px}
