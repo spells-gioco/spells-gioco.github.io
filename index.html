@@ -574,6 +574,7 @@ body.ltd .c-blu,.cre .c-blu,.cre.c-blu{--img:url(img/sp_blu.jpg)}
 @media(max-width:480px){header{flex-wrap:nowrap!important}header>div:first-child{min-width:0;flex:1 1 0}#sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header>div:last-child{flex:none}}
 .copy .cs{display:none}
 .tvh{margin:10px 0 6px!important;color:#ffe08a!important;font-weight:600}.tvs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.tvs button{display:flex;align-items:center;gap:7px;min-width:0;text-align:left;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px;color:#f1e3b8;font:inherit}.tvs .i{flex:none;width:22px;height:22px;margin:0;color:#ffe08a}.tvs b,.tvs small{display:block}.tvs b{white-space:nowrap;font-size:15px;color:#ffe08a;line-height:1.2}.tvs small{font-size:12px;line-height:1.25;color:#d8ccaa;margin-top:2px}
+.mx{position:sticky;top:-6px;float:right;z-index:6;width:42px;height:42px;margin:-6px -6px 0 10px;padding:0;border-radius:50%;border:1px solid #e9c46a;background:#2a1f55;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.5)}.mx svg{width:22px;height:22px;fill:none;stroke:#ffe08a;stroke-width:2.6;stroke-linecap:round}#tbr .mx{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;margin:0;float:none}
 .cpm{margin:18px 0 2px;padding-top:12px;border-top:1px solid rgba(233,196,106,.35);text-align:center;font:13px/1.5 Inter,system-ui,sans-serif;color:#e9cf8f}
 .tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
 .tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
@@ -1650,7 +1651,11 @@ try{new ResizeObserver(hdrH).observe(document.querySelector('header'));}catch(_)
 addEventListener('resize',hdrH);
 document.addEventListener('focusout',()=>setTimeout(()=>{scrollTo(0,0);hdrH();},60));
 function avviso(t){let e=$('#avviso');if(!e){e=document.createElement('div');e.id='avviso';document.body.appendChild(e);}e.textContent=t;clearTimeout(avviso.t);avviso.t=setTimeout(()=>e.remove(),1600);}
-function showModal(html){hdrH();const m=$('#modal');m.innerHTML=`<div class="panel">${html}</div>`;m.hidden=false;}
+function showModal(html){hdrH();const m=$('#modal');m.innerHTML=`<div class="panel">${html}</div>`;m.hidden=false;const p=m.firstChild,x=p.querySelector(XQ);if(x)p.insertAdjacentHTML('afterbegin',XB(x.textContent.trim()));}
+/* la X in alto: fa la stessa cosa del tasto di uscita che sta in fondo alla schermata */
+const XQ='#oLeave,#oKx,#oMenu,#pCancel,#tBack,#mClose,#again,#rclose,[data-ox]';
+const XB=t=>`<button type="button" class="mx" aria-label="${String(t||'Chiudi').replace(/[<>&"]/g,'')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.mx');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.dataset.tx){SFX.back();rmBr();startMenu();return;}const x=b.parentElement.querySelector(XQ);if(x)x.click();},true);
 function hideModal(){ui.menu=false;$('#modal').hidden=true;$('#modal').innerHTML='';}
 function hasProfile(){try{return LS.getItem('spells_profile')==='1'||!!(LS.getItem(MYNAME_KEY)||'').trim();}catch(_){return true;}}
 function profileScreen(edit){
@@ -2041,7 +2046,7 @@ function tourScreen(T,o){
   const tok=`<g class="stk" id="stk" style="transform:translate(${fx}px,${fy}px)"><circle r="12" fill="#ffe08a"/>${av?`<clipPath id="tkc"><circle r="10"/></clipPath><image href="${av}" x="-10" y="-10" width="20" height="20" preserveAspectRatio="xMidYMid slice" clip-path="url(#tkc)"/>`:`<circle r="10" fill="#2a5db0"/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${(myName()[0]||'T').toUpperCase()}</text>`}</g>`;
   const sc=N<=8?Math.min(1,(Math.min(innerWidth,430)-16)/W):1;
   const el=document.createElement('div');el.id='tbr';
-  el.innerHTML=`<div class="tbt"><b>${o.title}</b><span>${o.sub||''}</span></div>
+  el.innerHTML=`${o.btn?XB('Torna al menu').replace('class="mx"','class="mx" data-tx="1"'):''}<div class="tbt"><b>${o.title}</b><span>${o.sub||''}</span></div>
   <div class="tbs"><svg width="${W*sc}" height="${H*sc}" viewBox="0 0 ${W} ${H}">${lines}${boxes}${mid}${tok}</svg></div>
   <div class="tbb"><p>${o.text||''}</p>${o.btn?`<button class="big" id="${o.btn[0]}">${o.btn[1]}</button>`:''}</div>`;
   document.body.appendChild(el);
