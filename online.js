@@ -444,8 +444,8 @@ const until=(r,f)=>new Promise(res=>{const t=()=>{if(R0!==r)return res(false);if
 function bar(){
   let b=$('#netbar');const r=R0;let t='';
   if(r&&G&&G.net){const v=(r.presAll||{})[r.oppUid];
-    if(!conn)t='Sei senza linea: provo a ricollegarmi…';else if(v==='via')t='';else if(v===false)t=`${G.players[1].name} si è scollegato: aspetto che rientri…`;
-    if(v==='via'&&!r.gone&&!G.over){r.gone=1;gid++;closePick();const cl=G.turns>=3;if(cl)garaFine(true);showModal(`<h2>Partita interrotta</h2><p>${G.players[1].name} ha abbandonato la partita.${cl?' Per la classifica hai vinto tu!':''}</p><button class="big" id="oLeave">Torna al menu</button>`);}
+    if(!conn)t='Sei senza linea: provo a ricollegarmi…';else if(v==='via')t='';else if(v===false)t=offT?`${G.players[1].name} è offline: se non rientra vinci tu tra ${(q=>Math.floor(q/60)+':'+String(q%60).padStart(2,'0'))(Math.max(0,Math.ceil((OFF-(Date.now()-offT))/1000)))}`:`${G.players[1].name} si è scollegato: aspetto che rientri…`;
+    if(v==='via'&&!r.gone&&!G.over){if(G.turns>=((garaIo()||{}).x?1:3))assegnata(r,true);else{r.gone=1;gid++;closePick();showModal(`<h2>Partita interrotta</h2><p>${G.players[1].name} ha abbandonato la partita.</p><button class="big" id="oLeave">Torna al menu</button>`);}}
     if(v==='via'&&G.over&&$('#oRe')){$('#oRe').disabled=true;$('#oReT').textContent=G.players[1].name+' è uscito.';}}
   if(!t){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='netbar';document.body.appendChild(b);}b.textContent=t;
 }
@@ -504,7 +504,7 @@ async function pump(r,my){
     if(priv&&!await until(r,()=>r.pv[n]!==undefined))return;
     if(my!==gid||R0!==r)return;
     const quiet=n<=r.seen&&(r.evs[n+1]||n<=r.seen);
-    if(e.k==='start')r.gn=n;
+    if(e.k==='start'){r.gn=n;r.gm=mese(r.evs[n].t||Date.now());r.gone=0;garaSegui(r);}
     await step(r,my,e,s,r.pv[n],quiet);
     if(my!==gid||R0!==r)return;
     r.L=n;LS.setItem('spells_seen_'+r.c,String(n));
@@ -531,7 +531,7 @@ async function step(r,my,e,s,pv,q){
   }
   const P=G.players[s];
   if(e.k==='draw'){
-    G.turn=s;G.turns++;ui.sel=null;if(G.turns===3)garaVia();
+    G.turn=s;G.turns++;ui.sel=null;garaVia();
     if(!q){await turnAnnounce(s);if(my!==gid)return;}
     if(!e.no){draw1(e.sh);P.hand.push(s===0?pv:'x');}
     if(q)return render();
@@ -610,25 +610,26 @@ function netFinish(r){
   const me=G.winner===0,w=G.players[G.winner],kind=G.winKind==='set'?'tutti e 5 i colori':`5 maghi ${INFO[G.winKind.split(':')[1]].name.toLowerCase()}`;
   const title=me?'Hai vinto!':w.name+' ha vinto';setStatus(title);render();if(me){SFX.win();confetti();}else SFX.lose();
   showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>${title}</h2><p>${me?'Hai':w.name+' ha'} messo in campo ${kind}.</p><div class="wf">${COLORS.map(c=>miniHTML(G.winner,c)).join('')}</div>
-  <button class="big" id="oRe">Rivincita</button><p class="hint" id="oReT"></p><button class="big" id="oLeave" style="opacity:.85">Torna al menu</button></div>`);garaFine(me);clBtn();bar();
+  <button class="big" id="oRe">Rivincita</button><p class="hint" id="oReT"></p><button class="big" id="oLeave" style="opacity:.85">Torna al menu</button></div>`);gara2(me);bar();
 }
 /* ----- classifica -----
    Contano le partite online uno contro uno, comprese quelle con i creatori e con Mr Processore.
    Ogni partita è una riga che non si può più cambiare; la classifica si calcola da quelle righe. */
 const GK='spells_gara',mese=d=>new Date(d).toISOString().slice(0,7),tenta=q=>q.then(()=>true,()=>false);
 const garaLeggi=()=>{try{return JSON.parse(LS.getItem(GK)||'null');}catch(_){return null;}};
-const garaIo=()=>!G?null:G.net&&R0&&R0.gn?{k:'o',c:R0.c,n:R0.gn,a:R0.host?N.uid:R0.oppUid,b:R0.host?R0.oppUid:N.uid,io:R0.host?'a':'b'}:G.level==='immenso'?{k:'c',id:G.rid||(G.rid=String(Date.now())+rnd(1e6)),b:G.mrw&&G.mrw.u||'mr'}:null;
+const sfidaCr=(c,a,b)=>CHR.test(c)&&isCr(b); // solo quando è il creatore a essere sfidato
+const garaIo=()=>!G?null:G.net&&R0&&R0.gn?{k:'o',c:R0.c,n:R0.gn,m:R0.gm,a:R0.host?N.uid:R0.oppUid,b:R0.host?R0.oppUid:N.uid,io:R0.host?'a':'b',x:sfidaCr(R0.c,R0.host?N.uid:R0.oppUid,R0.host?R0.oppUid:N.uid)}:G.level==='immenso'?{k:'c',id:G.rid||(G.rid=String(Date.now())+rnd(1e6)),b:G.mrw&&G.mrw.u||'mr',x:!!(G.mrw&&G.mrw.u)}:null;
 const garaId=g=>g?g.k+(g.id||g.c+'/'+g.n):'';
 let clC={};try{risQ=JSON.parse(LS.getItem('spells_ris')||'[]');}catch(_){}
-function garaVia(){const g=garaIo(),o=garaLeggi();if(!g||garaId(g)===garaId(o))return;if(o)risMetti(o,false);LS.setItem(GK,JSON.stringify(g));} // da qui in poi chi abbandona perde
-function garaFine(win){const g=garaIo(),o=garaLeggi();if(garaId(g)===garaId(o))LS.removeItem(GK);if(g&&LS.getItem('spells_gfin')!==garaId(g)){LS.setItem('spells_gfin',garaId(g));return risMetti(g,win);}}
-function garaPersa(){const o=garaLeggi();if(!o)return;LS.removeItem(GK);LS.setItem('spells_gfin',garaId(o));return risMetti(o,false);}
-function risMetti(g,win){clC={};risQ.push({g,w:win?1:0,p:0});risQ=risQ.slice(-20);LS.setItem('spells_ris',JSON.stringify(risQ));return risManda();}
+function garaVia(){const g=garaIo(),o=garaLeggi();if(!g||G.turns<(g.x?1:3)||LS.getItem('spells_gfin')===garaId(g)||garaId(g)===garaId(o))return;if(o)risMetti(o,false,'a');LS.setItem(GK,JSON.stringify(g));} // da qui in poi chi abbandona perde
+function garaFine(win,come){const g=garaIo(),o=garaLeggi();if(garaId(g)===garaId(o))LS.removeItem(GK);if(g&&LS.getItem('spells_gfin')!==garaId(g)){LS.setItem('spells_gfin',garaId(g));return risMetti(g,win,come||'f');}}
+function garaPersa(){const o=garaLeggi();if(!o)return;LS.removeItem(GK);LS.setItem('spells_gfin',garaId(o));return risMetti(o,false,'a');}
+function risMetti(g,win,come){clC={};risQ.push({g,w:win?1:0,f:come,p:0});risQ=risQ.slice(-20);LS.setItem('spells_ris',JSON.stringify(risQ));return risManda();}
 async function risManda(){
   if(risB||!N.uid||!can()||!conn)return;risB=true;const resto=[];
-  for(const q of risQ.splice(0)){const g=q.g,m=mese(Date.now());let ok;
-    if(g.k==='o')ok=await tenta(ref(`ris/${m}/o/${g.c}/${g.n}`).set({a:g.a,b:g.b,v:q.w?g.io:g.io==='a'?'b':'a',t:TS})); // la scrive il primo dei due telefoni, l'altro trova già la riga
-    else ok=await tenta(db.ref().update({[`ris/${m}/c/${N.uid}/${db.ref().push().key}`]:{b:g.b,v:q.w?'a':'b',t:TS},['risu/'+N.uid]:TS}));
+  for(const q of risQ.splice(0)){const g=q.g,m=g.m||mese(Date.now()),z={k:q.f||'f',x:!!g.x,t:TS};let ok;
+    if(g.k==='o')ok=await tenta(ref(`ris/${m}/o/${g.c}/${g.n}`).set({a:g.a,b:g.b,v:q.w?g.io:g.io==='a'?'b':'a',...z})); // la scrive il primo dei due telefoni, l'altro trova già la riga
+    else ok=await tenta(db.ref().update({[`ris/${m}/c/${N.uid}/${db.ref().push().key}`]:{b:g.b,v:q.w?'a':'b',...z},['risu/'+N.uid]:TS}));
     if(!ok&&g.k==='c'&&q.p<6)resto.push({...q,p:q.p+1});}
   risQ=[...resto,...risQ];LS.setItem('spells_ris',JSON.stringify(risQ));risB=false;clC={};if(risQ.length)setTimeout(risManda,65000);
 }
@@ -637,38 +638,83 @@ async function clDati(per){
   const c=clC[per];if(c&&Date.now()-c.t<20000)return c.r;
   const m=mese(Date.now()),v=(await ref(per==='mese'?'ris/'+m:'ris').get()).val()||{},M=per==='mese'?{[m]:v}:v,L=[];
   for(const k in M){const o=M[k].o||{},q=M[k].c||{};
-    for(const s in o)for(const n in o[s]){const x=o[s][n];if(x&&x.a&&x.b)L.push([x.v==='a'?x.a:x.b,x.v==='a'?x.b:x.a,x.t]);}
-    for(const u in q)for(const n in q[u]){const x=q[u][n];if(x&&x.b)L.push([x.v==='a'?u:x.b,x.v==='a'?x.b:u,x.t]);}}
+    for(const s in o)for(const n in o[s]){const x=o[s][n];if(x&&x.a&&x.b)L.push([x.v==='a'?x.a:x.b,x.v==='a'?x.b:x.a,x.t,x.k==='a',x.x===true?x.a:'']);}
+    for(const u in q)for(const n in q[u]){const x=q[u][n];if(x&&x.b)L.push([x.v==='a'?u:x.b,x.v==='a'?x.b:u,x.t,x.k==='a',x.x===true?u:'']);}}
   EL={...EL,...((await ref('elenco').orderByChild('l').limitToLast(80).get()).val()||{})};
   const man=[...new Set(L.flatMap(x=>[x[0],x[1]]))].filter(u=>u!=='mr'&&!EL[u]).slice(0,60);
   await Promise.all(man.map(async u=>{const x=await ref('elenco/'+u).get().catch(()=>null);if(x&&x.val())EL[u]=x.val();}));
-  const gr=u=>u==='mr'||(EL[u]&&EL[u].name===MRN)?'mr':EL[u]&&EL[u].p?'p'+EL[u].p:u,R={mr:{u:'mr',name:MRN,v:0,p:0}},D={};
-  for(const u in EL){const k=gr(u),o=EL[u];if(k==='mr'||!o.name)continue;if(!R[k]||(o.l||0)>(R[k].l||0))R[k]={u,name:clean(o.name),av:o.av,l:o.l,v:0,p:0};}
+  const gr=u=>u==='mr'||(EL[u]&&EL[u].name===MRN)?'mr':EL[u]&&EL[u].p?'p'+EL[u].p:u,R={mr:{u:'mr',name:MRN,v:0,p:0,s:0}},D={};
+  for(const u in EL){const k=gr(u),o=EL[u];if(k==='mr'||!o.name)continue;if(!R[k]||(o.l||0)>(R[k].l||0))R[k]={u,name:clean(o.name),av:o.av,l:o.l,v:0,p:0,s:0};}
   if(R[gr(N.uid)])R[gr(N.uid)].io=1;
-  for(const [w,l,t] of L.sort((x,y)=>x[2]-y[2])){const a=gr(w),b=gr(l);if(a===b)continue;const k=a+'|'+b+'|'+new Date(t).toDateString();if((D[k]=(D[k]||0)+1)>3)continue;if(R[a])R[a].v++;if(R[b])R[b].p++;} // al massimo 3 vittorie al giorno contro lo stesso avversario
-  const r=Object.values(R).sort((x,y)=>y.v-x.v||(y.v+y.p>0)-(x.v+x.p>0)||x.p-y.p||x.name.localeCompare(y.name));
-  let pos=0;r.forEach((x,i)=>{const z=r[i-1];x.pos=x.v+x.p?(z&&z.v===x.v&&z.p===x.p?z.pos:i+1):0;});
-  clC[per]={t:Date.now(),r};return r;
+  // punti: vinta 3, persa 1, vinta perché l'altro se ne va 2, abbandono 0; al massimo 2 partite al giorno con la stessa persona.
+  // Chi sfida un creatore: una volta al giorno, +10 se vince e -5 se perde. Il creatore sfidato prende i punti normali; tra due creatori +10 e -5 per tutti e due. Mai sotto zero.
+  const dai=(k,n,v)=>{const x=R[k];if(!x)return;x.s=Math.max(0,x.s+n);if(v)x.v++;else x.p++;};
+  for(const [w,l,q,ab,sf] of L.sort((x,y)=>x[2]-y[2])){const a=gr(w),b=gr(l);if(a===b)continue;const z=sf?gr(sf):'',cc=sf&&isCr(sf),k=dCh(z||[a,b].sort().join('|'),!!z,q);
+    if((D[k]||0)>=(z?1:2))continue;if(!(z===a&&ab))D[k]=(D[k]||0)+1; // se è il creatore ad andarsene, la sfida del giorno resta
+    dai(a,ab?2:z===a||cc?10:3,1);dai(b,z===b||cc?-5:ab?0:1,0);}
+  const r=Object.values(R).sort((x,y)=>y.s-x.s||y.v-x.v||(y.v+y.p>0)-(x.v+x.p>0)||x.p-y.p||x.name.localeCompare(y.name));
+  let pos=0;r.forEach((x,i)=>{const z=r[i-1];x.pos=x.v+x.p?(z&&z.s===x.s&&z.v===x.v&&z.p===x.p?z.pos:i+1):0;});
+  clC[per]={t:Date.now(),r,D,gr};return r;
 }
+const giorno=d=>new Date(d).toLocaleDateString('sv',{timeZone:'Europe/Rome'}),dCh=(k,x,q)=>(x?'x|':'n|')+k+'|'+giorno(q);
+/* prima e dopo la partita: quanto vale */
+async function vale(g){ // quante partite a punti hanno già fatto oggi
+  clC={};await clDati('mese');const c=clC.mese,io=c.gr(N.uid),al=c.gr(g.k==='c'?g.b:g.io==='a'?g.b:g.a),sfido=g.x&&(g.k==='c'||g.io==='a');
+  return {n:c.D[dCh(g.x?(sfido?io:al):[io,al].sort().join('|'),!!g.x,Date.now())]||0,x:!!g.x,sfido,alto:sfido||(!!g.x&&g.k==='o'&&isCr(g.a))};
+}
+const prima=v=>v.x?(v.n?(v.sfido?'Hai già fatto la sfida a punti di oggi contro un creatore. Potete giocare, ma questa non dà punti.':'Questa partita non dà punti: chi ti sfida ha già fatto la sua sfida di oggi.'):v.alto?'Sfida del giorno contro un creatore: se vinci +10 punti, se perdi −5.':'Partita a punti: 3 se vinci, 1 se perdi.')
+  :v.n>=2?'Oggi avete già fatto 2 partite a punti. Potete giocare, ma questa non dà punti.':`Partita a punti, ${v.n+1} di 2 per oggi tra voi: 3 se vinci, 1 se perdi.`;
+const dopo=(v,win,ab)=>{if(v.x?v.n:v.n>=2)return v.x?'Questa partita non dava punti. Da domani si ricomincia.':'Bella partita! Oggi tra voi due i punti sono finiti. Da domani si ricomincia.';
+  const s=win?(ab?2:v.x&&v.alto?10:3):v.x&&v.alto?-5:ab?0:1;return s===0?'Nessun punto in classifica':(s<0?'−'+(-s):'+'+s)+(s===1?' punto':' punti')+' in classifica'+(!v.x&&v.n===1?'. Oggi tra voi due i punti finiscono qui.':'');};
+const presto=(q,ms)=>Promise.race([q,new Promise((_,f)=>setTimeout(()=>f(new Error('tardi')),ms))]);
+let valO={id:'',q:null};
+function valDi(g){const id=garaId(g);if(valO.id!==id)valO={id,q:presto(vale(g),6000).catch(()=>null)};return valO.q;}
+function valScrivi(e,q,f){if(!e)return;e.innerHTML='&nbsp;';q.then(v=>{if(e.isConnected){if(v)e.textContent=f(v);else e.remove();}});}
+const _smo=showModal;showModal=function(h){_smo(h);
+  if(h.includes('class="dgrid"')&&G&&(G.net||G.level==='immenso')){const g=garaIo(),m=$('#dmsg');if(g&&m){m.insertAdjacentHTML('beforebegin','<p class="clavv"></p>');valScrivi($('#modal .clavv'),valDi(g),prima);}}};
+const _plA=plAsk;plAsk=function(u){_plA(u);const b=$('#ochi [data-osf]');if(!b||!can())return;b.insertAdjacentHTML('beforebegin','<p class="clavv"></p>');
+  const x=u!=='mr'&&isCr(u);valScrivi($('#ochi .clavv'),presto(vale({k:'c',b:u,x}),6000).catch(()=>null),prima);};
+async function gara2(win,come){ // fine partita: segno il risultato e dico quanti punti vale
+  const g=garaIo();if(!g)return;const q=valO.id===garaId(g)?valO.q:valDi(g);clBtn();const p=$('#modal .win h2,#modal h2');if(p&&!$('#modal .clavv')){p.insertAdjacentHTML('afterend','<p class="clavv"></p>');valScrivi($('#modal .clavv'),q,v=>dopo(v,win,come==='a'));}
+  await presto(q,2500).catch(()=>{});return garaFine(win,come);
+}
+/* chi resta offline 5 minuti perde la partita, che va a chi è rimasto */
+const OFF=CFG.emu?20000:300000;let offT=0,garaOff=null;
+function garaSegui(r){ // la partita può finire anche dall'altro telefono: guardo la riga del risultato
+  if(garaOff)garaOff();const n=r.gn,q=ref(`ris/${r.gm}/o/${r.c}/${n}`),h=q.on('value',s=>{const x=s.val();if(!x||x.k!=='a'||R0!==r||r.gn!==n||!G||!G.net||G.over)return;assegnata(r,x.v===(r.host?'a':'b'));},()=>{});garaOff=()=>{q.off('value',h);garaOff=null;};r.off.push(()=>{if(garaOff)garaOff();});
+}
+function assegnata(r,mia){
+  if(r.gone)return;r.gone=1;gid++;closePick();{const b=$('#bExit');if(b)b.hidden=true;}const n=G.players[1].name,via=(r.presAll||{})[r.oppUid]==='via';
+  showModal(mia?`<h2>Hai vinto tu!</h2><p>${via?n+' ha abbandonato la partita.':n+' è rimasto offline per 5 minuti.'}</p><button class="big" id="oLeave">Torna al menu</button>`:`<h2>Partita persa</h2><p>Sei rimasto offline più di 5 minuti: la partita è andata a ${n}.</p><button class="big" id="oLeave">Torna al menu</button>`);
+  if(mia)SFX.win();else SFX.lose();const g=garaIo();if(garaId(g)===garaId(garaLeggi()))LS.removeItem(GK);return gara2(mia,'a');
+}
+setInterval(()=>{const r=R0;if(!r||!G||!G.net||G.over||r.gone||!r.gn){offT=0;return;}
+  if(!conn||document.hidden||(r.presAll||{})[r.oppUid]!==false){if(offT){offT=0;bar();}return;}
+  if(!offT)offT=Date.now();if(Date.now()-offT>=OFF){offT=0;const b=$('#netbar');if(b)b.remove();assegnata(r,true);}else bar();},1000);
+/* partite sul mio telefono contro Mr Processore o un creatore: stessa regola dei 5 minuti */
+const mioB=()=>{if(G&&!G.over&&!G.net&&G.level==='immenso'&&!ui.menu&&!document.hidden)LS.setItem('spells_batt',String(Date.now()));};setInterval(mioB,5000);
+const scaduta=g=>{const o=garaLeggi();return !!(g&&g.level==='immenso'&&o&&o.k==='c'&&o.id===g.rid&&Date.now()-(+LS.getItem('spells_batt')||0)>OFF);};
+const _lsv=loadSave;loadSave=function(){const g=_lsv();if(!scaduta(g))return g;garaPersa();clearSave();setTimeout(()=>toast('Sei rimasto fuori più di 5 minuti: la partita con '+g.players[1].name+' è persa.'),1500);return null;};
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!G||G.over||G.net||ui.menu)return;if(scaduta(G)){const n=G.players[1].name;garaPersa();clearSave();gid++;closePick();G.over=true;showModal(`<h2>Partita persa</h2><p>Sei rimasto offline più di 5 minuti: la partita è andata a ${n}.</p><button class="big" id="again">Torna al menu</button>`);SFX.lose();}else mioB();});
 let clP='mese';
 async function clApri(per){
   clP=per||clP;const TB=[['mese','Questo mese'],['sempre','Di sempre']].map(([k,n])=>`<button type="button" data-ocl="${k}" class="${k===clP?'on':''}" aria-pressed="${k===clP}">${n}</button>`).join('');
-  if(!$('#ocl'))sheet('ocl',`<h2>Classifica</h2><div class="cltab"></div><div id="clL"></div><p class="hint">Vale chi vince più partite online, uno contro uno. A parità sta davanti chi ne ha perse meno. Contro lo stesso avversario contano al massimo 3 vittorie al giorno, e chi abbandona a metà perde. Tocca un giocatore per sfidarlo.</p><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);
+  if(!$('#ocl'))sheet('ocl',`<h2>Classifica</h2><div class="cltab"></div><div id="clL"></div><p class="hint">Tocca un giocatore per sfidarlo.</p><details class="clreg"><summary>Come si fanno i punti</summary><ul><li><b>3 punti</b> se vinci una partita online uno contro uno, <b>1</b> se perdi ma giochi fino alla fine.</li><li><b>2 punti</b> se l'altro abbandona o resta offline 5 minuti. Chi se ne va prende <b>0</b>.</li><li>Con la stessa persona contano <b>2 partite al giorno</b>. Poi potete giocare quanto volete, senza punti.</li><li><b>Sfida del giorno:</b> una volta al giorno puoi sfidare a punti un creatore. Se vinci <b>+10</b>, se perdi <b>−5</b>.</li><li>Sotto zero non si va mai.</li></ul></details><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);
   $('#ocl .cltab').innerHTML=TB;$('#clL').innerHTML='<p class="hint nwait">Carico la classifica…</p>';const q=clP;
   try{await risManda();const r=await clDati(q);if(!$('#clL')||clP!==q)return;
-    const riga=x=>{const av=x.u==='mr'?`<span class="av ph" style="background-image:url('${mrImg()}')"></span>`:avH(x);return `<button type="button" class="clr${x.io?' io':''}${x.pos&&x.pos<4&&x.v?' m'+x.pos:''}" ${x.io?'disabled':`data-opl="${x.u}"`}><i class="clp">${x.pos||'–'}</i>${av}<span class="cln"><b>${esc(x.name)}${x.io?' (tu)':''}</b>${isCr(x.u)?'<small>Creatore del gioco</small>':''}</span><span class="clv"><b>${x.v}</b> ${x.v===1?'vinta':'vinte'}<small>${x.p} ${x.p===1?'persa':'perse'}</small></span></button>`;};
+    const riga=x=>{const av=x.u==='mr'?`<span class="av ph" style="background-image:url('${mrImg()}')"></span>`:avH(x);return `<button type="button" class="clr${x.io?' io':''}${x.pos&&x.pos<4&&x.s?' m'+x.pos:''}" ${x.io?'disabled':`data-opl="${x.u}"`}><i class="clp">${x.pos||'–'}</i>${av}<span class="cln"><b>${esc(x.name)}${x.io?' (tu)':''}</b>${isCr(x.u)?'<small>Creatore del gioco</small>':''}</span><span class="clv"><b>${x.s}</b> ${x.s===1?'punto':'punti'}<small>${x.v} ${x.v===1?'vinta':'vinte'}, ${x.p} ${x.p===1?'persa':'perse'}</small></span></button>`;};
     const io=r.findIndex(x=>x.io);$('#clL').innerHTML=r.slice(0,50).map(riga).join('')+(io>=50?'<p class="hint">…</p>'+riga(r[io]):'');
   }catch(_){if($('#clL'))$('#clL').innerHTML='<p class="hint">La classifica non è disponibile in questo momento. Riprova tra poco.</p>';}
 }
 const clBtn=()=>{const p=$('#modal .win');if(p&&!$('#oClF'))p.insertAdjacentHTML('beforeend',`<button class="big" id="oClF" type="button" data-ocl="" style="opacity:.85;margin-top:8px">${IC('trophy')}Classifica</button>`);};
-const _fin=finish;finish=function(){_fin();if(G&&G.over&&G.level==='immenso'){garaFine(G.winner===0);clBtn();}};
-const _sav=saveGame;saveGame=function(){if(G&&!G.over&&!G.net&&G.level==='immenso'&&G.turns>=3)garaVia();_sav();};
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#xNo2,#nvYes')&&G&&!G.over&&G.level==='immenso')garaPersa();},true);
+const _fin=finish;finish=function(){_fin();if(G&&G.over&&G.level==='immenso')gara2(G.winner===0);};
+const _sav=saveGame;saveGame=function(){if(G&&!G.over&&!G.net&&G.level==='immenso'){mioB();garaVia();}_sav();};
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#xNo2,#nvYes')&&G&&!G.over&&G.level==='immenso')garaPersa();else if(e.target.closest&&e.target.closest('[data-resume="0"]')){const s=loadSave();if(s&&s.level==='immenso')garaPersa();}},true);
 const _hdr=syncHeader;syncHeader=function(){_hdr();if(G&&G.net)$('#sub').textContent='Online';};
 const _exit=exitAsk;
 exitAsk=function(){
-  if(!(G&&G.net&&R0)){_exit();if(G&&G.level==='immenso'&&G.turns>=3&&$('#xconf p'))$('#xconf p').textContent+=' Se esci senza salvare, per la classifica è una partita persa.';return;}if($('#xconf'))return;
-  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.host?'La partita gira sul tuo telefono: se esci, si ferma finché non rientri.':'Puoi rientrare dal menu «Gioca Online».'}${G.turns>=3&&!G.over?' Se abbandoni, per la classifica è una partita persa.':''}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
+  if(!(G&&G.net&&R0)){_exit();if(G&&G.level==='immenso'&&garaLeggi()&&$('#xconf p'))$('#xconf p').textContent='Puoi riprenderla dal menu, ma se resti fuori più di 5 minuti la perdi. Se esci senza salvare è persa subito.';return;}if($('#xconf'))return;
+  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.host?'La partita gira sul tuo telefono: se esci si ferma, e se non rientri entro 5 minuti la perdi.':'Puoi rientrare dal menu «Gioca Online», ma se resti fuori più di 5 minuti la perdi.'}${garaLeggi()&&!G.over?' Anche se abbandoni la partita è persa.':''}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
 };
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m);}catch(_){prompt('Copia questo testo:',t);}}
 async function recover(){
@@ -695,6 +741,7 @@ const css=document.createElement('style');css.textContent=`
 #ntoast.on{transform:translate(-50%,0);opacity:1}
 .osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ontf ol{text-align:left;padding-left:22px;margin:10px 0 14px;line-height:1.45}#ontf li{margin:0 0 7px}#ontf li b{color:#ffe08a}#omsg>div,#ontf>div{max-height:84vh;overflow-y:auto}#omsg .ms{margin:10px 0 14px}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div,#ocl>div{max-height:84vh;overflow-y:auto}#ocl{z-index:91}#ocl>div{padding:18px 12px}
+.clavv{margin:8px 0;padding:8px 10px;border-radius:11px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.4);color:#ffe9a8!important;font-size:14px;line-height:1.35;text-align:center}#modal .clavv{position:relative;z-index:1}.clreg{text-align:left;margin:0 0 12px;font-size:14px}.clreg summary{color:#ffe08a;font-weight:700;text-align:center;padding:9px;cursor:pointer}.clreg ul{margin:4px 0 0;padding-left:20px}.clreg li{margin:0 0 7px;line-height:1.4}
 .cltab{display:flex;gap:8px;margin:8px 0 12px}.cltab button{flex:1;padding:10px 6px;font:600 14px system-ui;border-radius:12px;border:1px solid rgba(233,196,106,.5);background:rgba(0,0,0,.3);color:#e9d9a8}.cltab .on{background:linear-gradient(#ffeaa6,#d9a53c);color:#201400;border-color:#fff3c4}
 .clr{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 6px;padding:7px 10px 7px 6px;border-radius:13px;border:1px solid rgba(233,196,106,.28);background:rgba(0,0,0,.28);color:#f1e3b8;text-align:left;box-shadow:none;opacity:1!important}.clr.io{border-color:#ffe08a;background:rgba(255,209,102,.16)}
 .clp{flex:none;width:30px;height:30px;line-height:30px;text-align:center;font:700 16px/30px Cinzel,Georgia,serif;border-radius:50%;color:#d9caa0}.m1 .clp{background:linear-gradient(#fff0b0,#d99a1e);color:#2a1a00}.m2 .clp{background:linear-gradient(#fff,#9aa3b5);color:#1b2130}.m3 .clp{background:linear-gradient(#f3c49a,#a55f2b);color:#2a1200}
@@ -723,7 +770,11 @@ const css=document.createElement('style');css.textContent=`
 #oOpen:disabled,#oRe:disabled{opacity:.45}#modal .hint a{color:#ffe08a}`;document.head.appendChild(css);
 if(ntfOk)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='messaggi'&&msNew()&&!R0&&!KN&&ui.menu){msgPop.t=0;msgPop();}});
 if(PK)try{history.replaceState(null,'',location.pathname);}catch(_){}
+/* torno in linea o riapro il gioco: se dopo 3 secondi non sono ricollegato, riprovo subito invece di aspettare */
+let ricT=0;const ricollega=()=>{clearTimeout(ricT);ricT=setTimeout(()=>{if(!conn&&!document.hidden&&navigator.onLine!==false){db.goOffline();db.goOnline();}},3000);};
+addEventListener('online',ricollega);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ricollega();});
 document.addEventListener('visibilitychange',()=>{onKey='';meOnline();if(!document.hidden){elT=0;}});
+if($('[data-resume]')&&!loadSave())startMenu(); // partita rimasta ferma più di 5 minuti
 // il menu può essere già sullo schermo quando questo file si carica
 if($('#mAnch')&&!$('#oOpen'))startMenu();else if($('#pSave')&&!$('#rcIn'))profileScreen(ui.pedit);
 })();
