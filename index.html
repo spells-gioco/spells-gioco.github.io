@@ -571,8 +571,9 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 .tbl .mini{width:var(--mw);height:calc(var(--mw)*1.35);border-radius:5px}
 .tbl .mini .cnt{right:-4px;top:-6px;min-width:15px;height:15px;font-size:10px;line-height:15px}
 .tbl .meseat{left:50%;transform:translateX(-50%);bottom:0;flex-direction:row;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:22px}
-.tbl .meseat b{font:700 13px Cinzel,Georgia,serif}
-.tbl .meseat span{font:600 11px system-ui;color:#ffe9a8}
+.tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
+.tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.tbl .meseat span{font:600 11px system-ui;color:#ffe9a8;white-space:nowrap}
 .tbl #rulesCard{position:absolute;right:0;bottom:0;width:50px;padding:4px 0 3px;font-size:8px;z-index:3}
 .tbl #rulesCard .rc{height:30px;margin-top:0}
 .turnbanner{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:10px 22px;border-radius:14px;background:linear-gradient(#7a5f22,#3d2c0b);border:2px solid #ffd166;color:#fff3c2;font:800 18px Cinzel,Georgia,serif;letter-spacing:.1em;text-shadow:0 2px 3px #000;box-shadow:0 0 30px rgba(255,209,102,.7),0 8px 20px #000;white-space:nowrap;pointer-events:none}
@@ -1104,7 +1105,7 @@ function R(el){const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.w
 
 /* ===== Carte ===== */
 function cardInner(color){return '';}
-function cardHTML(color,idx,extra=''){return `<div class="card c-${color} ${extra}" data-i="${idx}">${cardInner(color)}</div>`;}
+function cardHTML(color,idx,extra=''){return `<div class="card c-${color} ${extra}" data-i="${idx}" role="button" aria-label="Mago ${INFO[color].name}">${cardInner(color)}</div>`;}
 function stackHL(p,c){return ui.mode==='field'&&G.players[p].field[c]>0;}
 function miniHTML(p,c){
   const n=G.players[p].field[c];
