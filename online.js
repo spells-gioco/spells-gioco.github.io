@@ -429,6 +429,7 @@ async function openRoom(c){
   if(r.host){r.ch=CHR.test(c)?chGet():null;if(r.ch)chWait(r);else waitScreen(r);on(r,'knock','value',s=>{if(r.ch){const K=s.val()||{};if(r.guest)return;Object.keys(K).forEach(u=>{if(u!==r.ch.u)return answer(u,false);const n=K[u].name;if(n[0]==='#')chEnd(r,r.ch.name+(n==='#occupato'?' è già impegnato in un\'altra partita.':n==='#attesa'?' sta aspettando la risposta a un\'altra sfida.':' non può giocare adesso.'));else answer(u,true);});return;}const o=r.knock||{};r.knock=s.val()||{};const nw=Object.keys(r.knock).filter(u=>!o[u]);if(nw.length&&!r.guest){nw.forEach(u=>{if(r.ansd)delete r.ansd[u];});if(r.priv){SFX.turn();toast(clean(r.knock[nw[0]].name)+' vuole entrare nella tua stanza');try{navigator.vibrate&&navigator.vibrate(200);}catch(_){}}else nw.forEach(u=>answer(u,true));}waitPaint(r);});}else showModal('<h2>Ci siamo quasi…</h2><p>Mi collego alla partita.</p><button class="big" id="oLeave" style="opacity:.85">Annulla</button>');
   meOnline();on(r,'guest','value',s=>{const g=s.val();r.guest=g;if(g)unsheet();meOnline();chSee();if(r.open){const l=ref('lobby/'+c);if(g){LS.setItem('spells_open','');r.open=false;l.onDisconnect().cancel();l.remove().catch(()=>{});SFX.win&&SFX.turn();}else showLobby(r);}r.oppUid=r.host?g:host;if(g&&r.host)startServer(r);kick();});
   on(r,'info','value',s=>{r.info=s.val()||{};const o=r.info[r.oppUid];if(o&&G&&G.net&&okAv(o.av)&&clean(o.name)===G.players[1].name&&ui_botAv[G.players[1].name]!==o.av){ui_botAv[G.players[1].name]=o.av;render();}kick();});
+  if(!r.host)ref('rooms/'+c+'/in/'+N.uid+'/0').set({k:'sk',v:mySk().join(' ')}).catch(()=>{});
   ref('rooms/'+c+'/info/'+N.uid).set(mine()).catch(()=>{}); // rientrando aggiorno nome e foto
   on(r,'pres','value',s=>{const v=s.val()||{};r.opp=r.oppUid?v[r.oppUid]:null;if(r.oppUid==null&&s.val()){r.presAll=v;}r.presAll=v;bar();kick();});
   on(r,'ev','child_added',s=>{r.evs[+s.key]=s.val();kick();});
@@ -452,7 +453,8 @@ async function startServer(r){
   let S=null;try{const h=(await ref('rooms/'+r.c+'/hs').get()).val();S=h?JSON.parse(h):null;}catch(_){r.srv=0;return;}
   if(R0!==r)return;if(!S)S={ph:'S',n:0,g:null};
   const uids=[N.uid,r.guest];let inp={},busy=false;
-  const emit=(ev,priv)=>{S.n++;const u={};u['ev/'+S.n]=ev;if(priv)Object.keys(priv).forEach(p=>{u['pv/'+uids[p]+'/'+S.n]=priv[p];});u.hs=JSON.stringify(S);return ref('rooms/'+r.c).update(u);};
+  const emit=(ev,priv)=>{S.n++;const z=inp[r.guest];ev.sk={h:mySk().join(' '),g:String(z&&z[0]&&z[0].v||'').slice(0,20)}; // carte limitate in uso, per farle vedere all'altro
+    const u={};u['ev/'+S.n]=ev;if(priv)Object.keys(priv).forEach(p=>{u['pv/'+uids[p]+'/'+S.n]=priv[p];});u.hs=JSON.stringify(S);return ref('rooms/'+r.c).update(u);};
   const get=p=>{const a=inp[uids[p]];return a?a[S.n]:null;};
   async function run(){
     if(busy)return;busy=true;
@@ -508,11 +510,13 @@ async function pump(r,my){
 const send=(r,n,o)=>ref('rooms/'+r.c+'/in/'+N.uid+'/'+n).set(o).catch(()=>toast('Mossa non inviata: controlla la linea.'));
 const draw1=(sh)=>{if(sh||!G.deck.length){G.deck=Array(G.discard.length).fill('x');G.discard=[];}G.deck.pop();};
 function loc(r,t){const seat=r.host?0:1,f=p=>p===seat?0:1;return t==null?null:typeof t==='number'?f(t):{p:f(t.p),c:t.c};}
+const okSk=(r,e)=>{const v=String(e.sk&&e.sk[r.host?'g':'h']||'').split(' ');return LC.filter(c=>v.includes(c));};
 async function step(r,my,e,s,pv,q){
+  if(e.k!=='start'&&G&&G.net&&e.sk)G.sk=okSk(r,e);
   if(e.k==='start'){
     const o=r.info[r.oppUid],on=clean(o.name,'Avversario');
     G={players:[{name:clean(myName(),'Tu'),hand:Object.values(pv),field:emptyField()},{name:on,hand:['x','x','x'],field:emptyField()}],deck:Array(44).fill('x'),discard:[],turn:loc(r,e.first),over:false,winner:null,winKind:null,log:[],turns:0,fx:null,reshuffled:false,level:'online',teams:null,net:true};
-    if(isCr(r.oppUid)){G.crea='Creatore';G.creaC=CR[r.oppUid];}
+    G.sk=okSk(r,e);if(isCr(r.oppUid)){G.crea='Creatore';G.creaC=CR[r.oppUid];}
     if(okAv(o.av))ui_botAv[on]=o.av;else delete ui_botAv[on];
     ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;ui.thinking=null;ui.dealHide=!q;ui.dealt=null;hideModal();syncHeader();bar();meOnline();
     if(q){render();return;}
