@@ -613,14 +613,15 @@ function netFinish(r){
   <button class="big" id="oRe">Rivincita</button><p class="hint" id="oReT"></p><button class="big" id="oLeave" style="opacity:.85">Torna al menu</button></div>`);gara2(me);bar();
 }
 /* ----- aggiornamenti ----- il gestore chiude il gioco mentre si lavora; quando riapre esce «Ci sono novità» una volta sola */
-let manu=false,novT=0;
+let manu=false,manuD=false,manuF=false,novT=0;
+function manuCalc(){const era=manu;manu=manuD||manuF;if(era&&!manu&&$('#manut'))return location.reload();manuVedi();} // chiuso dal gestionale (manuD) oppure da chi carica gli aggiornamenti (manuF, file stato.json)
 const inPartita=()=>!!(G&&!G.over&&!ui.menu&&!$('#mAnch'));
 function manuVedi(){
   const e=$('#manut'),si=manu&&!isCr(N.uid)&&(!inPartita()||!!e);if(!si){if(e)e.remove();return;}if(e||$('#nblock'))return;
   knockStop();stopRoom();gid++;closePick();unsheet();chHide();const d=document.createElement('div');d.id='manut';d.setAttribute('role','alert');
   d.innerHTML='<div><img src="img/logo.png" alt="Spells"><h2>L\'applicazione è in aggiornamento</h2><p class="nwait">Torna tra poco: si riapre da sola.</p><p>Tranquillo, non perdi niente: giocatore, carte, tornei e punti restano salvati.</p></div>';document.body.appendChild(d);
 }
-const manuOn=()=>{ref('config/manut').on('value',s=>{const era=manu;manu=s.val()===true;if(era&&!manu&&$('#manut'))return location.reload();manuVedi();},()=>{});ref('config/nov').on('value',s=>{novT=+s.val()||0;},()=>{});};
+const manuOn=()=>{ref('config/manut').on('value',s=>{manuD=s.val()===true;manuCalc();},()=>{});ref('config/nov').on('value',s=>{novT=Math.max(novT,+s.val()||0);},()=>{});};
 setInterval(manuVedi,1500);
 const libero=()=>can()&&!manu&&!R0&&!KN&&$('#mAnch')&&!$('#modal').hidden&&!$('#splash')&&!document.querySelector('.osheet,#osfida,#nblock,#manut');
 setInterval(()=>{if(!hasProfile())return;const v=+LS.getItem('spells_nov');if(novT&&!v&&!LS.getItem('spells_reg'))return LS.setItem('spells_nov',String(novT));if(!libero())return;
@@ -629,13 +630,14 @@ setInterval(()=>{if(!hasProfile())return;const v=+LS.getItem('spells_nov');if(no
 },1700);
 /* versione nuova sul sito: se sono nel menu il gioco si ricarica da solo */
 let verT=0;async function versione(){
-  if(!CFG.v||document.hidden||Date.now()-verT<60000)return;verT=Date.now();
+  if(!CFG.v||document.hidden||Date.now()-verT<(manuF?20000:60000))return;verT=Date.now();
+  try{const s=await (await fetch('stato.json?'+Date.now(),{cache:'no-store'})).json();manuF=s.chiuso===true;novT=Math.max(novT,+s.nov||0);manuCalc();if(manuF)return;}catch(_){}
   try{const v=(await (await fetch('versione.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(!/^[0-9a-f]{10}$/.test(v)||v===CFG.v||sessionStorage.getItem('spells_ver')===v)return;
     if(R0||KN||inPartita()||document.querySelector('.osheet,#osfida')||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))){verT=0;return;}
     sessionStorage.setItem('spells_ver',v);showModal('<h2>Aggiornamento</h2><p class="hint nwait">Spells si sta aggiornando…</p>');await LS.flush();setTimeout(()=>location.replace(location.pathname+'?v='+v),900);
   }catch(_){}
 }
-setInterval(versione,15000);document.addEventListener('visibilitychange',versione);setTimeout(versione,2500);
+setInterval(versione,15000);document.addEventListener('visibilitychange',versione);setTimeout(versione,300);
 
 /* ----- codice del mazzo ----- lo crea il gestore: qui arriva solo l'impronta, da cui il codice non si ricava */
 let codH=LS.getItem('spells_cod')||'',codV=!!codH;
