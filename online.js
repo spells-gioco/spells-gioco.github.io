@@ -61,7 +61,7 @@ if(LS.getItem('spells_block')==='1')block(true);
 const _menu=startMenu;
 startMenu=function(){
   knockStop();stopRoom();_menu();
-  const pc=document.querySelector('#modal .pcard');
+  const pc=$('#mAnch');
   if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca a distanza</button><p class="hint" id="oSt"></p>
   <div class="oinv"><b>Invita un amico a giocare</b><span>Mandagli il link: crea il suo giocatore e vi sfidate.</span><div class="pbtns"><button id="oShare" type="button">${IC('chat')}Invita</button><button id="oLink" type="button">${IC('clip')}Copia il link</button></div></div>
   <div id="oMz" hidden><div class="omazzo"><img src="img/mazzo.jpg" alt="Sacchetto nero, mazzo di carte Spells e cinque carte dei maghi" width="1040" height="507"><b>Ti piace Spells?<br>Chiedi il mazzo vero!</b><span>Le carte da tenere in mano, con il loro sacchetto.</span><button class="big" id="oVoglio" type="button">Lo voglio</button></div>
@@ -118,8 +118,8 @@ function plGrid(){ // le foto di chi è online
   const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o&&o.name!==MRN).sort((a,b)=>stOf(a[1])-stOf(b[1])).slice(0,40);
   return `<div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>libero</small></button></div>`;
 }
-const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h.includes('data-ox')?XB('Chiudi'):''}${h}</div>`;document.body.appendChild(d);};
-const unsheet=()=>document.querySelectorAll('#ochi,#olist').forEach(x=>x.remove());
+const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h.includes('data-ox')?XB('Chiudi').replace('class="mx"','class="mx" data-sx="1"'):''}${h}</div>`;document.body.appendChild(d);};
+const unsheet=()=>document.querySelectorAll('#ochi,#olist,#omsg').forEach(x=>x.remove());
 function plList(){sheet('olist',`<h2>Giocatori online</h2><p>Tocca una foto per sfidare.</p><div id="olg">${plGrid()}</div><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);}
 function plAsk(u){ // ho toccato una foto
   const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>';
@@ -225,19 +225,33 @@ function msgOn(){
 }
 function msgPaint(){
   const z=$('#oMz');if(z)z.hidden=!(MS&&hasProfile());
-  const n=msNew(),b=document.querySelector('#oScrivi .nbad');
+  const n=msNew(),b=document.querySelector('#oScrivi .nbad');if((ui.meN||0)!==n){ui.meN=n;drawMe();}
   if(b){b.hidden=!n;b.textContent=n;$('#oScrT').textContent=n?'Il team ti ha risposto':msL().length?'I tuoi messaggi al team':'Scrivi al team di Spells';}
   const e=$('#msL');if(e){const L=msL();
     e.innerHTML=L.map(m=>`<div class="ms ${m.da==='t'?'mt':'mg'}"><small>${m.da==='t'?'Team di Spells':'Tu'}, ${when(m.t)}</small>${txt(m.x)}</div>`).join('');
     const u=L[L.length-1],w=$('#msW');w.hidden=!u||u.da==='t';
     $('#msN').textContent=u?'Vuoi aggiungere qualcosa?':'Il tuo messaggio';
     if(n)ref('msgi/'+N.uid+'/lp').set(TS).catch(()=>{});
-  }else if(n&&n!==msSeen&&!(G&&G.net&&!G.over)&&!$('#splash')){toast('Il team di Spells ti ha risposto: guarda nel menu.');}
+  }else if(n&&n!==msSeen&&!$('#mAnch')&&!(G&&G.net&&!G.over)&&!$('#splash'))toast('Il team di Spells ti ha risposto: lo trovi nel menu, in alto a destra.');
   msSeen=n;
 }
+/* avatar in alto a destra: numerino rosso e risposta a un tocco */
+const _me=meMenu;
+meMenu=function(){
+  if(R0||KN)return toast('Prima chiudi la stanza con la X.');
+  if(msNew())return msgScreen();
+  _me();const b=$('#modal #tBack');if(b&&MS)b.insertAdjacentHTML('beforebegin',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>`);msgPaint();
+};
+/* appena si apre il gioco: guarda che il team ti ha risposto */
+function msgPop(){
+  if(!msNew()||R0||KN||!$('#mAnch')||$('#modal').hidden||$('#splash')||$('#omsg')||document.querySelector('.osheet,#osfida,#nblock'))return;
+  const L=msL().filter(m=>m.da==='t'&&m.t>(MI.lp||0)),u=L[L.length-1];if(u.t===msgPop.t)return;msgPop.t=u.t;
+  sheet('omsg',`<h2>Il team di Spells ti ha risposto!</h2><div class="ms mt">${L.map(m=>txt(m.x)).join('<br><br>')}</div><button class="big" data-omr="1" type="button">Rispondi</button><button class="big" data-ox="1" data-oml="1" type="button" style="margin-top:8px;opacity:.85">Ho letto</button>`);SFX.turn();
+}
+setInterval(msgPop,900);
 function msgScreen(k){
   const ch=[['mazzo','Vorrei il mazzo'],['altro','Informazioni'],['problema','Un problema']];msgScreen.k=k||'altro';
-  showModal(`<h2>Scrivi al team</h2><div id="msL"></div><p class="mwait" id="msW" hidden><b>Abbiamo mandato il tuo messaggio al team.</b> Attendi la loro risposta: la trovi qui, e quando arriva vedi un numerino rosso nel menu.</p>
+  showModal(`<h2>Scrivi al team</h2><div id="msL"></div><p class="mwait" id="msW" hidden><b>Abbiamo mandato il tuo messaggio al team.</b> Attendi la loro risposta: quando arriva te lo diciamo appena apri il gioco, e vedi un numerino rosso sul tuo avatar in alto a destra.</p>
   <p id="msN">Il tuo messaggio</p><div class="seg" id="msK">${ch.map(([c,t])=>`<button type="button" data-msk="${c}" class="${msgScreen.k===c?'on':''}">${t}</button>`).join('')}</div>
   <textarea id="msX" maxlength="600" rows="4" aria-label="Il tuo messaggio" placeholder="${msgScreen.k==='problema'?'Che cosa succede? Scrivi anche in che schermata eri.':'Scrivi qui'}">${msgScreen.k==='mazzo'&&!msL().some(m=>m.k==='mazzo')?MSK.mazzo:''}</textarea>
   <p class="hint">Lo legge solo chi gestisce Spells. Non scrivere password o codici. Se hai meno di 14 anni, per il mazzo chiedi prima a un genitore.</p><p class="hint" id="msE" role="alert" style="color:#ffb3a8;min-height:0"></p>
@@ -497,7 +511,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('[data-ox]',e=>e.closest('.osheet').remove())||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)ref('msgi/'+N.uid+'/lp').set(TS).catch(()=>{});e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -505,12 +519,12 @@ document.addEventListener('click',ev=>{
 const css=document.createElement('style');css.textContent=`
 #ntoast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);opacity:0;transition:.3s;z-index:90;background:#2a1f55;border:1px solid #e9c46a;color:#ffe9b0;border-radius:14px;padding:12px 18px;font-size:15px;max-width:86%;text-align:center;pointer-events:none}
 #ntoast.on{transform:translate(-50%,0);opacity:1}
-.osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
+.osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#omsg>div{max-height:84vh;overflow-y:auto}#omsg .ms{margin:10px 0 14px}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div{max-height:84vh;overflow-y:auto}
 .ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}
 .oinv{background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;margin:12px 0 16px}.oinv b{display:block;color:#ffe08a;font-size:16px}.oinv span{display:block;font-size:13px;color:#d8ccaa;margin:2px 0 10px}.oinv .pbtns{margin:0}
 .omazzo{background:#fff;border-radius:14px;padding:8px 12px 14px;margin:0 0 12px;text-align:center;border:2px solid #e9c46a}.omazzo img{display:block;width:100%;height:auto}.omazzo b{display:block;color:#2a1a52;font-size:19px;line-height:1.2;margin:6px 0 2px}.omazzo span{display:block;text-wrap:balance;color:#4a4060;font-size:14px;margin:0 0 10px}
-#oScrivi{position:relative}.nbad{position:absolute;right:-4px;top:-9px;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:13px;background:#e02020;color:#fff;font:700 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1a1138}
+#oScrivi{position:relative}
 .ms{border-radius:14px;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;color:#f1e3b8}.ms small{display:block;font-size:12px;color:#cbbf9d;margin-bottom:2px}.ms.mg{background:#40317c;margin-left:28px}.ms.mt{background:#17402f;border:1px solid #3cc47a;margin-right:28px}
 #modal .mwait{border:1px dashed #a68232;border-radius:14px;padding:12px;font-size:15px;line-height:1.4;color:#d8ccaa}.mwait b{color:#ffe08a}
 #msX{width:100%;box-sizing:border-box;font:16px/1.4 system-ui,sans-serif;border-radius:12px;border:1px solid #a68232;background:#0c0819;color:#fff;padding:12px;margin:10px 0 6px;resize:vertical;user-select:text;-webkit-user-select:text}
@@ -530,5 +544,5 @@ const css=document.createElement('style');css.textContent=`
 .oons{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}.oons div{flex:none}.oons>div{width:62px;text-align:center}.oons .av{margin:0 auto 4px}.oons span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #oOpen:disabled,#oRe:disabled{opacity:.45}#modal .hint a{color:#ffe08a}`;document.head.appendChild(css);
 // il menu può essere già sullo schermo quando questo file si carica
-if($('#modal .pcard')&&!$('#oOpen'))startMenu();else if($('#pSave')&&!$('#rcIn'))profileScreen(ui.pedit);
+if($('#mAnch')&&!$('#oOpen'))startMenu();else if($('#pSave')&&!$('#rcIn'))profileScreen(ui.pedit);
 })();

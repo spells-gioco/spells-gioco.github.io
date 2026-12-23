@@ -304,6 +304,7 @@ button[hidden]{display:none!important}
       <button id="bFast" class="ghost ic" title="Animazioni veloci"><span data-ic="bolt"></span></button>
       <button id="bExit" class="ghost ic" hidden title="Esci dallo scontro"><span data-ic="exit"></span></button>
       <button id="bNew" class="ghost">Nuova</button>
+      <button id="bMe" type="button" hidden></button>
     </div>
   </header>
   <section id="opps" class="opps"></section>
@@ -575,6 +576,9 @@ body.ltd .c-blu,.cre .c-blu,.cre.c-blu{--img:url(img/sp_blu.jpg)}
 .copy .cs{display:none}
 .tvh{margin:10px 0 6px!important;color:#ffe08a!important;font-weight:600}.tvs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.tvs button{display:flex;align-items:center;gap:7px;min-width:0;text-align:left;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px;color:#f1e3b8;font:inherit}.tvs .i{flex:none;width:22px;height:22px;margin:0;color:#ffe08a}.tvs b,.tvs small{display:block}.tvs b{white-space:nowrap;font-size:15px;color:#ffe08a;line-height:1.2}.tvs small{font-size:12px;line-height:1.25;color:#d8ccaa;margin-top:2px}
 .mx{position:sticky;top:-6px;float:right;z-index:6;width:42px;height:42px;margin:-6px -6px 0 10px;padding:0;border-radius:50%;border:1px solid #e9c46a;background:#2a1f55;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.5)}.mx svg{width:22px;height:22px;fill:none;stroke:#ffe08a;stroke-width:2.6;stroke-linecap:round}#tbr .mx{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;margin:0;float:none}
+.inmenu #bNew,body:not(.inmenu) #bMe,#bMe[hidden]{display:none!important}#bMe{position:relative;width:46px;height:46px;padding:0;margin:0 2px 0 2px;border:0;background:none;box-shadow:none;border-radius:50%;flex:none}#bMe .av{width:46px;height:46px;font-size:19px;box-sizing:border-box;border:2px solid #ffe08a}
+.nbad{position:absolute;right:-5px;top:-6px;min-width:23px;height:23px;padding:0 6px;box-sizing:border-box;border-radius:12px;background:#e02020;color:#fff;font:700 14px/23px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1a1138}
+.mecard{display:flex;flex-direction:column;align-items:center;gap:8px;margin:4px 0 16px}.mecard .av{width:96px;height:96px;font-size:38px;border:2px solid #e9c46a}.mecard b{font-size:20px;color:#ffe08a}
 .cpm{margin:18px 0 2px;padding-top:12px;border-top:1px solid rgba(233,196,106,.35);text-align:center;font:13px/1.5 Inter,system-ui,sans-serif;color:#e9cf8f}
 .tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
 .tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
@@ -1651,11 +1655,14 @@ try{new ResizeObserver(hdrH).observe(document.querySelector('header'));}catch(_)
 addEventListener('resize',hdrH);
 document.addEventListener('focusout',()=>setTimeout(()=>{scrollTo(0,0);hdrH();},60));
 function avviso(t){let e=$('#avviso');if(!e){e=document.createElement('div');e.id='avviso';document.body.appendChild(e);}e.textContent=t;clearTimeout(avviso.t);avviso.t=setTimeout(()=>e.remove(),1600);}
-function showModal(html){hdrH();const m=$('#modal');m.innerHTML=`<div class="panel">${html}</div>`;m.hidden=false;const p=m.firstChild,x=p.querySelector(XQ);if(x)p.insertAdjacentHTML('afterbegin',XB(x.textContent.trim()));}
+function showModal(html){hdrH();const m=$('#modal');m.innerHTML=`<div class="panel">${html}</div>`;m.hidden=false;drawMe();const p=m.firstChild,x=p.querySelector(XQ);if(x)p.insertAdjacentHTML('afterbegin',XB(x.textContent.trim()));}
 /* la X in alto: fa la stessa cosa del tasto di uscita che sta in fondo alla schermata */
+/* il giocatore in alto a destra: ci si tocca per modificarlo e, sul sito, per leggere le risposte del team */
+function drawMe(){const b=$('#bMe');if(!b)return;b.hidden=!hasProfile();if(b.hidden)return;const n=ui.meN||0;b.innerHTML=meAvHTML()+(n?`<i class="nbad">${n}</i>`:'');b.setAttribute('aria-label',n?`${n===1?'Una risposta':n+' risposte'} dal team di Spells`:'Il tuo giocatore: '+myName());}
+function meMenu(){gid++;showModal(`<h2>Il tuo giocatore</h2><div class="mecard">${meAvHTML()}<b>${myName()}</b></div><button class="big" id="pEdit" type="button">${IC('pencil')}Modifica nome e immagine</button><button class="big" id="svOpen" style="margin-top:8px">${IC('save')}Salvataggio e dati</button><button class="big" id="tBack" style="margin-top:8px;opacity:.85">Torna al menu</button>`);}
 const XQ='#oLeave,#oKx,#oMenu,#pCancel,#tBack,#mClose,#again,#rclose,[data-ox]';
 const XB=t=>`<button type="button" class="mx" aria-label="${String(t||'Chiudi').replace(/[<>&"]/g,'')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.mx');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.dataset.tx){SFX.back();rmBr();startMenu();return;}const x=b.parentElement.querySelector(XQ);if(x)x.click();},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.mx');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.dataset.sx){SFX.back();b.closest('.osheet').remove();return;}if(b.dataset.tx){SFX.back();rmBr();startMenu();return;}const x=b.parentElement.querySelector(XQ);if(x)x.click();},true);
 function hideModal(){ui.menu=false;$('#modal').hidden=true;$('#modal').innerHTML='';}
 function hasProfile(){try{return LS.getItem('spells_profile')==='1'||!!(LS.getItem(MYNAME_KEY)||'').trim();}catch(_){return true;}}
 function profileScreen(edit){
@@ -1684,7 +1691,7 @@ function startMenu(){
   <div class="seg"><button data-ltd="1" class="${ui.ltd?'on':''}">Sì</button><button data-ltd="0" class="${ui.ltd?'':'on'}">No</button></div>
   <p class="hint">${ui.ltd?'Rosso, Verde e Blu con le illustrazioni speciali. Le regole non cambiano.':'Le illustrazioni normali.'}</p>`:`<p>${IC('lock')}Colori limitati dei creatori</p><p class="hint">Rosso, Verde e Blu con le illustrazioni speciali. </p><p class="tvh">Per sbloccarle vinci uno di questi tornei</p><div class="tvs"><button type="button" data-tv="32">${IC('trophy')}<span><b>Torneo da 32</b><small>5 scontri, computer Difficile</small></span></button><button type="button" data-tv="64">${IC('trophy')}<span><b>Torneo da 64</b><small>6 scontri, computer Difficile</small></span></button></div><p class="hint">Oppure inserisci il codice che trovi nel mazzo di carte vero.</p>
   <div class="pbox"><input id="cdIn" type="text" maxlength="20" autocapitalize="characters" placeholder="Codice del mazzo"><button id="cdGo" type="button" class="cdb">Sblocca</button></div><p class="hint" id="cdMsg"></p>`}
-  <div class="pbox pcard">${meAvHTML()}<b>${myName()}</b><button id="pEdit" type="button">${IC('pencil')}Modifica</button></div>
+  <div id="mAnch"></div>
   <p>Modalità</p>
   <div class="seg"><button data-tm="0" class="${ui.teams?'':'on'}">Tutti contro tutti</button><button data-tm="1" class="${ui.teams?'on':''}">A squadre</button></div>
   <p class="hint">${ui.teams?'Squadre da 2, solo con 4 o 6 giocatori: il compagno ti siede di fronte. Se uno dei due completa, vince la squadra. Con 2, 3 o 5 giocatori si gioca ognuno per sé.':'Ognuno per sé: vince il primo che completa.'}</p>
@@ -2413,6 +2420,7 @@ document.addEventListener('click',e=>{
   const gb=t.closest('[data-gen]');
   if(gb){try{LS.setItem('spells_gender',gb.dataset.gen);}catch(_){}SFX.level(ui.level);{const pn=$('#pName');if(pn)ui.pnTmp=pn.value;}profileScreen(ui.pedit);return;}
   if(t.closest('#pRules')){SFX.modal();openRules('regolamento');return;}
+  if(t.closest('#bMe')){SFX.tap();meMenu();return;}
   if(t.closest('#pEdit')){SFX.tap();ui.pnTmp=null;profileScreen(true);return;}
   if(t.closest('#pCancel')){SFX.back();ui.pnTmp=null;startMenu();return;}
   if(t.closest('#pSave')){const pn=$('#pName'),m=$('#pMsg');const v=((pn&&pn.value)||'').replace(/[<>&"']/g,'').trim().slice(0,14);
