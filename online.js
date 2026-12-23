@@ -111,7 +111,7 @@ async function iscrivi(){ // la mia riga nell'elenco
 function elCarica(f){if(!can()||(!f&&Date.now()-elT<45000))return;elT=Date.now();ref('elenco').orderByChild('l').limitToLast(80).get().then(s=>{EL=s.val()||{};hallPaint();}).catch(()=>{});}
 const chi=u=>hall.online[u]||EL[u];
 /* creatori del gioco: li nomina il gestore, che dà a ciascuno una carta limitata. Accettano sempre la sfida:
-   se il creatore non c'è gioca il suo mago (il computer). La pagina Privacy dice che un avversario può essere guidato dal computer. */
+   se il creatore non c'è gioca il suo mago (il computer). La pagina Privacy dice che in alcuni casi il gioco gioca in automatico. */
 let CR={},crOff=null;const isCr=u=>LC.includes(CR[u]);
 const CRT='Accetta sempre la sfida: la partita comincia entro qualche minuto.';
 const crB=u=>isCr(u)?`<i class="crb">Creatore</i>`:'',crN=u=>isCr(u)?'<p class="crn">Creatore del gioco</p>':'';
