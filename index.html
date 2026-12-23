@@ -573,6 +573,7 @@ body.ltd .c-blu,.cre .c-blu,.cre.c-blu{--img:url(img/sp_blu.jpg)}
 .tbl .meseat{left:50%;transform:translateX(-50%);bottom:0;flex-direction:row;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:22px}
 @media(max-width:480px){header{flex-wrap:nowrap!important}header>div:first-child{min-width:0;flex:1 1 0}#sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header>div:last-child{flex:none}}
 .copy .cs{display:none}
+.tvh{margin:10px 0 6px!important;color:#ffe08a!important;font-weight:600}.tvs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.tvs button{display:flex;align-items:center;gap:7px;min-width:0;text-align:left;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px;color:#f1e3b8;font:inherit}.tvs .i{flex:none;width:22px;height:22px;margin:0;color:#ffe08a}.tvs b,.tvs small{display:block}.tvs b{white-space:nowrap;font-size:15px;color:#ffe08a;line-height:1.2}.tvs small{font-size:12px;line-height:1.25;color:#d8ccaa;margin-top:2px}
 .cpm{margin:18px 0 2px;padding-top:12px;border-top:1px solid rgba(233,196,106,.35);text-align:center;font:13px/1.5 Inter,system-ui,sans-serif;color:#e9cf8f}
 .tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
 .tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
@@ -856,7 +857,7 @@ function knFx(G,pi,color,t){if(!G.kn)return;
 
 <script>
 /* ===== Suoni (sintetizzati, nessun file) ===== */
-const COPY={anno:'',autore:'Daniele P., Stefano G. e Maicol G.'};
+const COPY={anno:'',autore:'Daniele\u00a0P., Stefano\u00a0G. e\u00a0Maicol\u00a0G.'};
 COPY.lungo='Gioco realizzato da '+COPY.autore+'<br>© Copyright Board Game – Spells';
 const c0Ok=c=>!!(c&&c.createMediaStreamDestination);
 const SFX={
@@ -1676,7 +1677,7 @@ function startMenu(){
   <p class="hint">${LEVEL_INFO[ui.level].desc}</p>
   ${ui.ltdU?`<p>Vuoi usare i 3 colori limitati dei creatori del gioco?</p>
   <div class="seg"><button data-ltd="1" class="${ui.ltd?'on':''}">Sì</button><button data-ltd="0" class="${ui.ltd?'':'on'}">No</button></div>
-  <p class="hint">${ui.ltd?'Rosso, Verde e Blu con le illustrazioni speciali. Le regole non cambiano.':'Le illustrazioni normali.'}</p>`:`<p>${IC('lock')}Colori limitati dei creatori</p><p class="hint">Rosso, Verde e Blu con le illustrazioni speciali. Si sbloccano con il codice che trovi nel mazzo di carte fisico, oppure vincendo un torneo a eliminazione da 32 o 64 partecipanti.</p>
+  <p class="hint">${ui.ltd?'Rosso, Verde e Blu con le illustrazioni speciali. Le regole non cambiano.':'Le illustrazioni normali.'}</p>`:`<p>${IC('lock')}Colori limitati dei creatori</p><p class="hint">Rosso, Verde e Blu con le illustrazioni speciali. </p><p class="tvh">Per sbloccarle vinci uno di questi tornei</p><div class="tvs"><button type="button" data-tv="32">${IC('trophy')}<span><b>Torneo da 32</b><small>5 scontri, computer Difficile</small></span></button><button type="button" data-tv="64">${IC('trophy')}<span><b>Torneo da 64</b><small>6 scontri, computer Difficile</small></span></button></div><p class="hint">Oppure inserisci il codice che trovi nel mazzo di carte vero.</p>
   <div class="pbox"><input id="cdIn" type="text" maxlength="20" autocapitalize="characters" placeholder="Codice del mazzo"><button id="cdGo" type="button" class="cdb">Sblocca</button></div><p class="hint" id="cdMsg"></p>`}
   <div class="pbox pcard">${meAvHTML()}<b>${myName()}</b><button id="pEdit" type="button">${IC('pencil')}Modifica</button></div>
   <p>Modalità</p>
@@ -1688,7 +1689,7 @@ function startMenu(){
   ${loadTour()?`<button class="big" id="tResume" style="margin-top:10px">${IC('play')}Riprendi il torneo</button>`:''}
   <button class="big" id="tOpen" style="margin-top:10px">${IC('trophy')}Torneo</button>
   <button class="big" id="svOpen" style="margin-top:8px">${IC('save')}Salvataggio e dati</button>
-  <div class="cpm">${COPY.lungo}</div>`);
+  <div class="cpm">${COPY.lungo.replace('realizzato da ','realizzato da<br>')}</div>`);
 }
 function openField(pi){
   if($('#fview')||!G)return;
@@ -2439,6 +2440,7 @@ document.addEventListener('click',e=>{
     else{SFX.back();if(m)m.textContent='Codice non valido. Controlla di averlo scritto bene.';}
     return;
   }
+  {const v=t.closest('[data-tv]');if(v){SFX.tap();ui.tcfg.s=+v.dataset.tv;tourSetup();return;}}
   if(t.closest('#tOpen')){SFX.tap();tourSetup();return;}
   const tl=t.closest('[data-tl]');
   if(tl){ui.tcfg.lv=tl.dataset.tl;SFX.level(ui.tcfg.lv);tourSetup();return;}

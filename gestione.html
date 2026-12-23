@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
-<link rel="icon" href="icona-s.png"><link rel="apple-touch-icon" href="icona-s.png"><title>Spells - Gestione giocatori</title>
+<link rel="icon" href="icona-s.png"><link rel="apple-touch-icon" href="icona-s.png"><link rel="manifest" href="gestione.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestione Spells"><title>Spells - Gestione giocatori</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#120c26;color:#efe6cc;font:16px/1.45 system-ui,-apple-system,sans-serif}
 .w{max-width:680px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 60px}
@@ -16,13 +16,24 @@ button:disabled{opacity:.5}:focus-visible{outline:3px solid #fff;outline-offset:
 .nm{font-size:19px;font-weight:700;overflow-wrap:anywhere}.d{font-size:13px;color:#b9ad8d}.tag{margin-left:auto;font-size:12px;font-weight:700;border-radius:20px;padding:4px 10px;white-space:nowrap}
 .t-attesa{background:#ffe08a;color:#201400}.t-ok{background:#1f7a46}.t-no{background:#7d1f1f}
 .b{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.b button{flex:1 1 90px}.cod{font:700 18px ui-monospace,Menlo,monospace;color:#ffe08a;margin-top:6px;user-select:all;-webkit-user-select:all}.err{color:#ffb3a8;min-height:1.4em}.vuoto{text-align:center;color:#b9ad8d;padding:36px 10px}
+.sez{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}.sez button{position:relative;font-size:17px;min-height:52px}.sez .on{background:linear-gradient(#f0d078,#b98a2e);color:#241700;border-color:#ffe9a8}
+.due{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}.due .on{background:#ffe08a;color:#201400;border-color:#fff}
+.bad{display:inline-block;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#e02020;color:#fff;font:700 14px/24px system-ui,sans-serif;text-align:center;margin-left:8px}
+.conv{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#1c1438;border:1px solid #3a2d66;border-radius:16px;padding:12px;margin:0 0 10px;font-weight:400}.conv.nuovo{border-color:#ffe08a}.conv>div:nth-child(2){flex:1;min-width:0}.conv .ult{display:block;font-size:14px;color:#cfc6ea;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;margin:2px 0}.k-mazzo{background:#ffe08a;color:#201400}.k-problema{background:#8a2f1c}.k-altro{background:#2f5a9d}
+.ms{border-radius:14px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}.ms small{display:block;font-size:12px;color:#cfc6ea;margin-bottom:2px}.ms.g{background:#2c2154;margin-right:28px}.ms.t{background:#17402f;border:1px solid #3cc47a;margin-left:28px}
+textarea{width:100%;font:17px/1.4 system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:1px solid #a68232;background:#0c0819;color:#fff;margin:10px 0}
+.avv{background:#1c1438;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:14px}.avv button{width:100%;margin-top:10px}.avv ol{margin:8px 0 0;padding-left:20px}.avv li{margin:0 0 6px}.avv a{color:#ffe08a}
 [hidden]{display:none!important}
 </style></head><body><div class="w">
 <h1>Gestione Spells</h1><p class="sub" id="chi">Solo per chi gestisce il gioco</p>
 <form id="login" method="post" action="gestione.html" autocomplete="on" hidden><input id="em" name="username" type="email" placeholder="Email" autocomplete="username" required aria-label="Email"><input id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password"><button class="go" style="width:100%">Entra</button><p class="err" id="err" role="alert"></p></form>
 <main id="app" hidden>
+<div class="sez"><button id="sG" class="on">Giocatori</button><button id="sM">Messaggi<span class="bad" id="nM" hidden></span></button></div>
+<section id="vM" hidden><div class="avv" id="avv"></div><div class="due" id="mt"></div><div id="ml"></div><div id="mc" hidden></div></section>
+<section id="vG">
 <label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br>Spento: ogni nuovo giocatore aspetta il tuo sì per giocare a distanza.</span></label>
-<div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p><button id="out">Esci</button></main>
+<div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p></section><p class="err" id="err3" role="alert"></p><button id="out">Esci</button></main>
 </div>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script>
 <script>
@@ -53,13 +64,98 @@ function card(k){
   if(codA===k&&p.rec)i.append(el('div','cod',p.rec.replace(/(.{4})(?=.)/g,'$1-')));
   t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
-  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
+  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
   else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>act(db.ref('status/'+k).set('no')));if(p.rec)bt(codA===k?'Nascondi codice':'Codice','',()=>{codA=codA===k?null:k;draw();});bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
-const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{f(s.val());draw();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
-au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
-  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});}});
+/* ----- messaggi ----- */
+let M={},I={},V={},apri=null,mtab='mazzo',mErr=false,armM=false,chiave='';
+const KN={mazzo:'Vuole il mazzo',problema:'Problema',altro:'Informazioni'};
+const lista=u=>Object.values(M[u]||{}).filter(m=>m&&m.t).sort((a,b)=>a.t-b.t);
+const nuovi=u=>lista(u).filter(m=>m.da==='g'&&m.t>((I[u]||{}).la||0)).length;
+const vuole=u=>lista(u).some(m=>m.da==='g'&&m.k==='mazzo'),aiuto=u=>lista(u).some(m=>m.da==='g'&&m.k!=='mazzo');
+const nome=u=>P[u]?P[u].name:'Giocatore eliminato';
+function avatar(u){const p=P[u]||{},a=el('div','av');if(okAv(p.av))a.style.backgroundImage=`url("${p.av}")`;else a.textContent=String(p.name||'?')[0].toUpperCase();return a;}
+function sez(m){$('vM').hidden=!m;$('vG').hidden=m;$('sM').className=m?'on':'';$('sG').className=m?'':'on';apri=null;armM=false;drawM();}
+function drawM(){
+  const U=Object.keys(M).filter(u=>lista(u).length),tot=U.reduce((a,u)=>a+nuovi(u),0);
+  $('nM').hidden=!tot;$('nM').textContent=tot;document.title=(tot?'('+tot+') ':'')+'Spells - Gestione';
+  if(!mErr&&au.currentUser&&navigator.setAppBadge)(tot?navigator.setAppBadge(tot):navigator.clearAppBadge()).catch(()=>{});
+  if(!mErr&&typeof V.tot==='number'&&V.letti!==V.tot-tot&&pronti())db.ref('avvisi/letti').set(V.tot-tot).catch(()=>{});
+  if($('vM').hidden)return;
+  $('mt').hidden=$('ml').hidden=!!apri;$('avv').hidden=!!apri;$('mc').hidden=!apri;
+  if(mErr){$('ml').replaceChildren(el('p','vuoto','Per accendere i messaggi manca un passaggio: le nuove regole su Firebase.'));$('avv').hidden=true;$('mt').hidden=true;return;}
+  if(apri)return conv();
+  const T=[['mazzo','Vogliono il mazzo',vuole],['aiuto','Informazioni e problemi',aiuto]];
+  $('mt').replaceChildren(...T.map(([k,t,f])=>{const l=U.filter(f),n=l.reduce((a,u)=>a+lista(u).filter(m=>m.da==='g'&&m.t>((I[u]||{}).la||0)&&(m.k==='mazzo')===(k==='mazzo')).length,0),b=el('button',mtab===k?'on':'',t+' ('+l.length+')');b.dataset.mt=k;if(n)b.append(el('span','bad',n));b.onclick=()=>{mtab=k;drawM();};return b;}));
+  const l=U.filter(T.find(x=>x[0]===mtab)[2]).sort((a,b)=>lista(b).at(-1).t-lista(a).at(-1).t);
+  $('ml').replaceChildren(...(l.length?l.map(u=>{const L=lista(u),z=L.at(-1),n=nuovi(u),b=el('button','conv'+(n?' nuovo':'')),d=el('div');b.dataset.conv=u;
+    d.append(el('span','nm',nome(u)));const kk=[...new Set(L.filter(m=>m.da==='g').map(m=>m.k))];const q=el('div');kk.forEach(k=>{q.append(el('span','k k-'+(KN[k]?k:'altro'),KN[k]||'Informazioni'),' ');});
+    d.append(q,el('span','ult',(z.da==='t'?'Tu: ':'')+z.x),el('span','d',quando(z.t)+(z.da==='g'?' · da rispondere':' · risposto')));b.append(avatar(u),d);if(n)b.append(el('span','bad',n));b.onclick=()=>{apri=u;armM=false;drawM();scrollTo(0,0);};return b;})
+    :[el('p','vuoto',mtab==='mazzo'?'Nessuno ha ancora chiesto il mazzo.':'Nessuna domanda e nessun problema segnalato.')]));
+  avvisi();
+}
+function conv(){
+  const u=apri,c=$('mc'),L=lista(u),old=c.querySelector('textarea'),v=old&&c.dataset.u===u?old.value:'',foc=old&&document.activeElement===old;
+  if(!L.length){apri=null;return drawM();}c.dataset.u=u;
+  const h=el('div','top'),ind=el('button','','Indietro');ind.onclick=()=>{apri=null;drawM();};h.append(ind,avatar(u),el('div','nm',nome(u)));
+  const x=el('textarea');x.maxLength=600;x.rows=4;x.placeholder='Scrivi la risposta';x.setAttribute('aria-label','Risposta');x.value=v;
+  const go=el('button','go','Rispondi');go.style.width='100%';
+  go.onclick=()=>{const t=x.value.trim();if(!t)return;go.disabled=true;$('err3').textContent='';const T=firebase.database.ServerValue.TIMESTAMP,m={},k=(L.filter(q=>q.da==='g').at(-1)||L.at(-1)).k;m['msg/'+u+'/'+db.ref('msg/'+u).push().key]={da:'t',k,x:t,t:T};m['msgi/'+u+'/t']=T;m['msgi/'+u+'/la']=T;x.value='';
+    db.ref().update(m).catch(()=>{$('err3').textContent='Risposta non mandata: controlla la linea e riprova.';const y=$('mc').querySelector('textarea');if(y&&!y.value)y.value=t;}).finally(()=>{go.disabled=false;const g=$('mc').querySelector('.go');if(g)g.disabled=false;});};
+  const b=el('div','b');if(armM){b.append(el('div','d','Eliminare tutti i messaggi con '+nome(u)+'? Spariscono anche dal suo gioco.'));const s=el('button','del','Sì, elimina'),n=el('button','','Annulla');s.onclick=()=>{const m={};m['msg/'+u]=null;m['msgi/'+u]=null;armM=false;apri=null;db.ref().update(m).catch(()=>{$('err3').textContent='Non riuscito: riprova.';});drawM();};n.onclick=()=>{armM=false;drawM();};b.append(s,n);}
+  else{const s=el('button','del','Elimina i messaggi');s.onclick=()=>{armM=true;drawM();};b.append(s);}
+  c.replaceChildren(h,...L.map(m=>{const e=el('div','ms '+(m.da==='t'?'t':'g'));e.append(el('small','',(m.da==='t'?'Tu':KN[m.k]||'Informazioni')+', '+quando(m.t)),m.x);return e;}),...(P[u]?[x,go]:[el('p','d','Questo giocatore è stato eliminato: non puoi rispondergli.')]),b);
+  if(foc)x.focus();
+  if(nuovi(u)&&!document.hidden)db.ref('msgi/'+u+'/la').set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{});
+}
+let arr={};const pronti=()=>arr.msg&&arr.msgi&&arr.avvisi;
+const onM=(p,f)=>{delete arr[p];const r=db.ref(p),h=r.on('value',s=>{arr[p]=1;mErr=false;f(s.val());drawM();},()=>{mErr=true;drawM();});subs.push(()=>r.off('value',h));};
+/* ----- avvisi sul telefono -----
+   La chiave segreta nasce qui, sul telefono del gestore, e va incollata solo su GitHub: non passa da nessun'altra parte. */
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const EC={name:'ECDH',namedCurve:'P-256'},casa=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function chiudi(pub,o){const k=await crypto.subtle.importKey('raw',un64(pub),EC,false,[]),e=await crypto.subtle.generateKey(EC,true,['deriveBits']),d=await crypto.subtle.deriveBits({name:'ECDH',public:k},e.privateKey,256),a=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',d),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+  return [b64(await crypto.subtle.exportKey('raw',e.publicKey)),b64(iv),b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},a,new TextEncoder().encode(JSON.stringify(o))))].join('.');}
+async function attiva(nuova){
+  const e=$('err3');e.textContent='';
+  try{
+    if(await Notification.requestPermission()!=='granted'){e.textContent='Le notifiche non sono permesse. Aprile da Impostazioni, Notifiche, Gestione Spells.';return;}
+    const reg=await navigator.serviceWorker.register('gestione-sw.js');await navigator.serviceWorker.ready;
+    let pub=V.pub;const m={};
+    if(!pub||nuova){const k=await crypto.subtle.generateKey(EC,true,['deriveBits']);pub=b64(await crypto.subtle.exportKey('raw',k.publicKey));chiave=pub+'.'+(await crypto.subtle.exportKey('jwk',k.privateKey)).d;m['avvisi/pub']=pub;m['avvisi/sub']=null;}
+    const o=await reg.pushManager.getSubscription();if(o)await o.unsubscribe();
+    const s=(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(pub)})).toJSON();
+    let id=localStorage.getItem('spells_avv_id');if(!id){id='t'+b64(crypto.getRandomValues(new Uint8Array(9))).replace(/[^A-Za-z0-9]/g,'x');localStorage.setItem('spells_avv_id',id);}
+    const ch=await chiudi(pub,{endpoint:s.endpoint,keys:s.keys});
+    if(m['avvisi/pub']){await db.ref('avvisi/sub').remove();await db.ref('avvisi/pub').set(pub);}
+    await db.ref('avvisi/sub/'+id).set(ch);localStorage.setItem('spells_avv_pub',pub);
+  }catch(x){chiave='';e.textContent='Non riesco ad attivare le notifiche: '+(x&&x.message||'riprova')+'.';}
+  avvisi.f='';drawM();
+}
+function avvisi(){
+  const mio=(()=>{try{const i=localStorage.getItem('spells_avv_id');return !!(i&&V.sub&&V.sub[i]&&localStorage.getItem('spells_avv_pub')===V.pub);}catch(_){return false;}})();
+  const st=chiave?'chiave':!casa&&/iPhone|iPad/.test(navigator.userAgent)?'casa':!('PushManager' in window)?'no':mio&&Notification.permission==='granted'?'ok':'off';
+  if(avvisi.f===st)return;avvisi.f=st;const a=$('avv');a.replaceChildren();
+  const bt=(t,c,f)=>{const b=el('button',c,t);b.onclick=()=>f(b);a.append(b);return b;},ol=x=>{const o=el('ol');x.forEach(t=>{const l=el('li');l.append(...[].concat(t));o.append(l);});a.append(o);};
+  if(st==='casa'){a.append(el('b','','Vuoi il numerino sull\'icona?'));ol(['In Safari premi il tasto Condividi.','Scegli «Aggiungi alla schermata Home».','Apri Gestione Spells dalla nuova icona, entra e torna qui in Messaggi.']);}
+  else if(st==='no')a.append('Questo browser non può mandare avvisi.');
+  else if(st==='off'){a.append(el('b','','Notifiche spente su questo telefono'));bt('Attiva notifiche','go',b=>{b.disabled=true;attiva(false).finally(()=>b.disabled=false);});}
+  else if(st==='chiave'){a.append(el('b','','Ultimo passaggio: la chiave su GitHub'));const l=el('a','','Apri GitHub');l.href='https://github.com/spells-gioco/spells-gioco.github.io/settings/secrets/actions/new';l.target='_blank';l.rel='noopener';
+    ol(['Premi «Copia la chiave». Non mandarla a nessuno, nemmeno in chat.',[l,'.'],['In «Name» scrivi ',el('b','','AVVISI_CHIAVE'),'.'],'In «Secret» incolla la chiave.','Premi «Add secret», torna qui e premi «Ho finito».']);
+    bt('Copia la chiave','go',async b=>{try{await navigator.clipboard.writeText(chiave);b.textContent='Copiata';}catch(_){prompt('Copia la chiave:',chiave);}});
+    bt('Copia il nome','',async b=>{try{await navigator.clipboard.writeText('AVVISI_CHIAVE');b.textContent='Nome copiato';}catch(_){}});
+    bt('Ho finito','',()=>{chiave='';avvisi.f='';drawM();});}
+  else{a.append(el('b','','Notifiche attive su questo telefono'),el('div','d','L\'avviso può arrivare con un po\' di ritardo.'));
+    bt('Mandami un avviso di prova','',b=>{b.disabled=true;db.ref('avvisi/prova').set(firebase.database.ServerValue.TIMESTAMP).then(()=>{b.textContent='Richiesto: chiudi il gestionale e aspetta';}).catch(()=>{b.disabled=false;$('err3').textContent='Non riuscito: riprova.';});});
+    bt('Rifai la chiave','',b=>{if(b.dataset.s){attiva(true);}else{b.dataset.s=1;b.textContent='Sicuro? Dovrai rimetterla su GitHub';}});}
+}
+$('sG').onclick=()=>sez(false);$('sM').onclick=()=>sez(true);if(location.hash==='#messaggi')sez(true);
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='messaggi')sez(true);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawM();});
+const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{f(s.val());draw();drawM();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
+au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};M={};I={};V={};apri=null;const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});}});
 try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
 $('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
 $('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();

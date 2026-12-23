@@ -36,7 +36,7 @@ au.onAuthStateChanged(u=>{
   const up=()=>{if(loaded<3)loaded++;check();};
   ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok')toast('Sei stato approvato: ora puoi giocare a distanza!');up();});
   ref('config/auto').on('value',s=>{N.auto=s.val()===true;up();});
-  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});
+  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();
 });
 let conn=false;ref('.info/connected').on('value',s=>{conn=s.val()===true;N.on=conn;if(!conn)onKey='';if(conn&&R0){presence();if(R0.open&&!R0.guest)showLobby(R0);}meOnline();bar();paint();});
 function check(){
@@ -63,8 +63,10 @@ startMenu=function(){
   knockStop();stopRoom();_menu();
   const pc=document.querySelector('#modal .pcard');
   if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca a distanza</button><p class="hint" id="oSt"></p>
-  <div class="oinv"><b>Invita un amico a giocare</b><span>Mandagli il link: crea il suo giocatore e vi sfidate.</span><div class="pbtns"><button id="oShare" type="button">${IC('chat')}Invita</button><button id="oLink" type="button">${IC('clip')}Copia il link</button></div></div>`);
-  sync();paint();
+  <div class="oinv"><b>Invita un amico a giocare</b><span>Mandagli il link: crea il suo giocatore e vi sfidate.</span><div class="pbtns"><button id="oShare" type="button">${IC('chat')}Invita</button><button id="oLink" type="button">${IC('clip')}Copia il link</button></div></div>
+  <div id="oMz" hidden><div class="omazzo"><img src="img/mazzo.jpg" alt="Sacchetto nero, mazzo di carte Spells e cinque carte dei maghi" width="1040" height="507"><b>Ti piace Spells?<br>Chiedi il mazzo vero!</b><span>Le carte da tenere in mano, con il loro sacchetto.</span><button class="big" id="oVoglio" type="button">Lo voglio</button></div>
+  <button class="big" id="oScrivi" type="button" style="margin:0 0 14px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button></div>`);
+  sync();paint();msgPaint();
 };
 const _prof=profileScreen;
 profileScreen=function(e){
@@ -206,6 +208,51 @@ async function knock(c,who){
   w('ans/'+N.uid,v=>{if(KN!==k)return;if(v==='no')end((who||'Il giocatore')+' non ti ha fatto entrare.');else if(v==='si'){knockStop();joinRoom(c);}});
   w('guest',v=>{if(v&&v!==N.uid)end('Nel frattempo è entrato un altro giocatore.');});
   w('host',v=>{if(!v)end('La stanza è stata chiusa.');});
+}
+
+/* ----- messaggi al team -----
+   Non è una chat: il giocatore scrive, il messaggio resta lì e la risposta arriva quando il team può. */
+let MS=null,MI={},msOff=null,msSeen=0;
+const txt=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const when=t=>new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const msL=()=>Object.values(MS||{}).filter(m=>m&&m.t).sort((a,b)=>a.t-b.t);
+const msNew=()=>msL().filter(m=>m.da==='t'&&m.t>(MI.lp||0)).length;
+const MSK={mazzo:'Ciao! Mi piace Spells e vorrei il mazzo di carte vero. Mi dite come posso averlo?'};
+function msgOn(){
+  if(msOff)msOff();const a=ref('msg/'+N.uid),b=ref('msgi/'+N.uid);
+  const h1=a.on('value',s=>{MS=s.val()||{};msgPaint();},()=>{MS=null;msgPaint();}),h2=b.on('value',s=>{MI=s.val()||{};msgPaint();},()=>{});
+  msOff=()=>{a.off('value',h1);b.off('value',h2);msOff=null;};
+}
+function msgPaint(){
+  const z=$('#oMz');if(z)z.hidden=!(MS&&hasProfile());
+  const n=msNew(),b=document.querySelector('#oScrivi .nbad');
+  if(b){b.hidden=!n;b.textContent=n;$('#oScrT').textContent=n?'Il team ti ha risposto':msL().length?'I tuoi messaggi al team':'Scrivi al team di Spells';}
+  const e=$('#msL');if(e){const L=msL();
+    e.innerHTML=L.map(m=>`<div class="ms ${m.da==='t'?'mt':'mg'}"><small>${m.da==='t'?'Team di Spells':'Tu'}, ${when(m.t)}</small>${txt(m.x)}</div>`).join('');
+    const u=L[L.length-1],w=$('#msW');w.hidden=!u||u.da==='t';
+    $('#msN').textContent=u?'Vuoi aggiungere qualcosa?':'Il tuo messaggio';
+    if(n)ref('msgi/'+N.uid+'/lp').set(TS).catch(()=>{});
+  }else if(n&&n!==msSeen&&!(G&&G.net&&!G.over)&&!$('#splash')){toast('Il team di Spells ti ha risposto: guarda nel menu.');}
+  msSeen=n;
+}
+function msgScreen(k){
+  const ch=[['mazzo','Vorrei il mazzo'],['altro','Informazioni'],['problema','Un problema']];msgScreen.k=k||'altro';
+  showModal(`<h2>Scrivi al team</h2><div id="msL"></div><p class="mwait" id="msW" hidden><b>Abbiamo mandato il tuo messaggio al team.</b> Attendi la loro risposta: la trovi qui, e quando arriva vedi un numerino rosso nel menu.</p>
+  <p id="msN">Il tuo messaggio</p><div class="seg" id="msK">${ch.map(([c,t])=>`<button type="button" data-msk="${c}" class="${msgScreen.k===c?'on':''}">${t}</button>`).join('')}</div>
+  <textarea id="msX" maxlength="600" rows="4" aria-label="Il tuo messaggio" placeholder="${msgScreen.k==='problema'?'Che cosa succede? Scrivi anche in che schermata eri.':'Scrivi qui'}">${msgScreen.k==='mazzo'&&!msL().some(m=>m.k==='mazzo')?MSK.mazzo:''}</textarea>
+  <p class="hint">Lo legge solo chi gestisce Spells. Non scrivere password o codici. Se hai meno di 14 anni, per il mazzo chiedi prima a un genitore.</p><p class="hint" id="msE" role="alert" style="color:#ffb3a8;min-height:0"></p>
+  <button class="big" id="msGo" type="button">Invia</button><button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Torna al menu</button>`);msgPaint();
+}
+async function msgSend(){
+  const b=$('#msGo'),e=$('#msE'),x=$('#msX').value.trim().slice(0,600);e.textContent='';
+  if(!x)return e.textContent='Scrivi prima il messaggio.';if(!conn)return e.textContent='Sei senza linea: riprova tra poco.';
+  if(!N.me)return e.textContent='Sto ancora registrando il tuo giocatore: riprova tra qualche secondo.';
+  if(Date.now()-(msgSend.t||0)<16000)return e.textContent='Aspetta qualche secondo prima di mandarne un altro.';
+  b.disabled=true;b.textContent='Invio…';const id=ref('msg/'+N.uid).push().key,u={};
+  u['msg/'+N.uid+'/'+id]={da:'g',k:msgScreen.k,x,t:TS};u['msgi/'+N.uid+'/g']=TS;u['avvisi/tot']=firebase.database.ServerValue.increment(1);u['avvisi/t']=TS;
+  let ok=0;for(let i=0;i<3&&!ok;i++){try{await db.ref().update(u);ok=1;}catch(_){await new Promise(r=>setTimeout(r,500+500*i));}} // se due scrivono nello stesso istante, riprovo
+  if($('#msGo')){$('#msGo').disabled=false;$('#msGo').textContent='Invia';}
+  if(ok){msgSend.t=Date.now();if($('#msX'))$('#msX').value='';toast('Messaggio mandato al team!');const w=$('#msW');if(w)w.scrollIntoView({block:'center',behavior:'smooth'});}else if($('#msE'))$('#msE').textContent='Non sono riuscito a mandarlo. Riprova tra poco.';
 }
 
 /* ----- stanza ----- */
@@ -450,7 +497,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('[data-ox]',e=>e.closest('.osheet').remove())||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('[data-ox]',e=>e.closest('.osheet').remove())||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -462,6 +509,12 @@ const css=document.createElement('style');css.textContent=`
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div{max-height:84vh;overflow-y:auto}
 .ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}
 .oinv{background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;margin:12px 0 16px}.oinv b{display:block;color:#ffe08a;font-size:16px}.oinv span{display:block;font-size:13px;color:#d8ccaa;margin:2px 0 10px}.oinv .pbtns{margin:0}
+.omazzo{background:#fff;border-radius:14px;padding:8px 12px 14px;margin:0 0 12px;text-align:center;border:2px solid #e9c46a}.omazzo img{display:block;width:100%;height:auto}.omazzo b{display:block;color:#2a1a52;font-size:19px;line-height:1.2;margin:6px 0 2px}.omazzo span{display:block;text-wrap:balance;color:#4a4060;font-size:14px;margin:0 0 10px}
+#oScrivi{position:relative}.nbad{position:absolute;right:-4px;top:-9px;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:13px;background:#e02020;color:#fff;font:700 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1a1138}
+.ms{border-radius:14px;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;color:#f1e3b8}.ms small{display:block;font-size:12px;color:#cbbf9d;margin-bottom:2px}.ms.mg{background:#40317c;margin-left:28px}.ms.mt{background:#17402f;border:1px solid #3cc47a;margin-right:28px}
+#modal .mwait{border:1px dashed #a68232;border-radius:14px;padding:12px;font-size:15px;line-height:1.4;color:#d8ccaa}.mwait b{color:#ffe08a}
+#msX{width:100%;box-sizing:border-box;font:16px/1.4 system-ui,sans-serif;border-radius:12px;border:1px solid #a68232;background:#0c0819;color:#fff;padding:12px;margin:10px 0 6px;resize:vertical;user-select:text;-webkit-user-select:text}
+#oMz[hidden],#msW[hidden],.nbad[hidden]{display:none!important}
 .ochw{text-align:center;margin:10px 0}.ochw b{color:#ffe08a;font-size:18px}
 #netbar{position:fixed;left:0;right:0;top:0;z-index:60;background:#8a2f1c;color:#fff;text-align:center;padding:8px 12px;font-size:14px}
 #nblock{position:fixed;inset:0;z-index:200;background:#0b0716;display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px}
