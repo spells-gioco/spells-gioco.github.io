@@ -311,7 +311,7 @@ button[hidden]{display:none!important}
   <section id="center"></section>
   <section id="log"></section>
   <section id="myfield"></section>
-  <section id="hand"></section>
+  <div id="hbox"><section id="hand"></section><i id="hcnt" hidden></i></div>
   <section id="abar"></section>
   <div class="copy" id="copy"></div>
 </div>
@@ -398,6 +398,7 @@ background:var(--img) center/cover no-repeat,var(--d);color:#fff;border:1.5px so
 .slot.empty small{background:none;color:var(--t);opacity:.8;margin-top:auto}
 .slot.stk{box-shadow:3px 3px 0 -1px var(--d),6px 6px 0 -2px var(--d),0 6px 10px rgba(0,0,0,.55)}
 .slot .cnt{right:-4px;top:-7px;min-width:20px;height:20px;font-size:13px;line-height:20px;border-radius:10px}
+#hbox{position:relative;min-width:0}#hcnt{position:absolute;right:8px;top:-9px;min-width:25px;height:25px;box-sizing:border-box;padding:0 6px;border-radius:13px;background:#120a28;border:2px solid #e9c46a;color:#ffe9a8;font:700 14px/21px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none;z-index:3}#hcnt[hidden]{display:none}
 #hand{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:14px 6px 5px;min-height:108px;align-items:flex-end;scrollbar-width:none;border-radius:14px;background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.35))}
 #hand::-webkit-scrollbar{display:none}
 .card{--cw:66px;flex:none;position:relative;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:8px;box-sizing:border-box;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;overflow:hidden;
@@ -1306,6 +1307,7 @@ function render(){
   const hd=$('#hand'),hK=ps[0].hand.join(),hC=ps[0].hand.map((c,i)=>((ui.dealHide&&i>=((ui.dealt||[])[0]||0))||(ui.hide&&ui.hide.has(i))?'hide ':'')+(ui.sel===i&&myTurn?'sel ':'')+(myTurn?'':'off'));
   if(hd._k===hK&&hd._g===G&&hd.children.length===Math.max(1,hC.length))hC.forEach((x,i)=>{const cl=`card c-${ps[0].hand[i]} ${x}`;if(hd.children[i].className!==cl)hd.children[i].className=cl;});
   else{const sx=hd.scrollLeft;hd.innerHTML=ps[0].hand.map((c,i)=>cardHTML(c,i,hC[i])).join('')||'<div style="color:#bfb394;font-size:13px;padding:30px 8px">Nessuna carta in mano</div>';hd._k=hK;hd._g=G;hd.scrollLeft=sx;}
+  handCount();
   let desc;
   if(G.over)desc='Partita finita.';
   else if(ui.mode==='play'&&ui.sel!=null&&ps[0].hand[ui.sel]){const c=ps[0].hand[ui.sel];desc=`<b>Mago ${INFO[c].name}:</b> ${INFO[c].desc}`;}
@@ -1317,6 +1319,8 @@ function render(){
   updWedge();requestAnimationFrame(updWedge);
 }
 const OV=[[29.3,0],[70.7,0],[100,29.3],[100,70.7],[70.7,100],[29.3,100],[0,70.7],[0,29.3]];
+/* quante carte ho in mano (conta solo quelle già arrivate) */
+function handCount(){const e=$('#hcnt');if(!e)return;const n=document.querySelectorAll('#hand .card:not(.hide)').length,s=String(n);e.hidden=!G;if(e.textContent===s)return;e.textContent=s;e.setAttribute('aria-label',n+(n===1?' carta':' carte')+' in mano');if(!REDUCED&&!e.hidden)e.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:240});}
 function updWedge(){
   const hl=document.getElementById('wedgeHL'),tf=$('.tfelt');if(!hl||!tf||!G)return;
   if(G.over){hl.setAttribute('points','');return;}
@@ -1465,7 +1469,7 @@ async function dealAnim(my){
     const land=()=>{
       if(my!==gid||!ui.dealHide)return;
       ui.dealt[p]++;
-      if(p===0){const c=$(`#hand .card[data-i="${r}"]`);if(c)c.classList.remove('hide');}
+      if(p===0){const c=$(`#hand .card[data-i="${r}"]`);if(c)c.classList.remove('hide');handCount();}
       else{const h=$(`.opp[data-pi="${p}"] .hn`),t=$(`.opp[data-pi="${p}"] .backs span`);if(h){h.textContent=ui.dealt[p];h.animate([{transform:'scale(1.5)'},{transform:'scale(1)'}],{duration:220});}if(t)t.textContent=ui.dealt[p]+(n>=4?' carte':' in mano');}
     };
     jobs.push(fly({from:deck,to:spot(p,r),color:p===0?G.players[0].hand[r]:null,f0:'back',f1:p===0?'front':'back',dur:p===0?680:560,delay,arc:34,land}));
