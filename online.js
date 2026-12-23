@@ -687,12 +687,13 @@ async function risManda(){
 }
 let pid='';async function pidFai(){try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('spells-'+recCode()));pid=[...new Uint8Array(h)].slice(0,10).map(x=>x.toString(16).padStart(2,'0')).join('');}catch(_){}return pid;} // resta uguale se il giocatore cambia telefono
 const NAT=Date.UTC(2026,11,24,23); // 25 dicembre 2026, mezzanotte in Italia
+const ANN=x=>x.b==='mr'&&x.v==='b'&&x.t>=Date.UTC(2026,11,23,21,48)&&x.t<Date.UTC(2026,11,23,21,49); // partita del 23 dicembre delle 22:48 annullata da Daniele
 async function clDati(per){
   const c=clC[per];if(c&&Date.now()-c.t<20000)return c.r;
   const m=mese(Date.now()),v=(await ref(per==='mese'?'ris/'+m:'ris').get()).val()||{},M=per==='mese'?{[m]:v}:v,L=[];
   for(const k in M){const o=M[k].o||{},q=M[k].c||{};
     for(const s in o)for(const n in o[s]){const x=o[s][n];if(x&&x.a&&x.b)L.push([x.v==='a'?x.a:x.b,x.v==='a'?x.b:x.a,x.t,x.k==='a',x.x===true?x.a:'']);}
-    for(const u in q)for(const n in q[u]){const x=q[u][n];if(x&&x.b)L.push([x.v==='a'?u:x.b,x.v==='a'?x.b:u,x.t,x.k==='a',x.x===true?u:'']);}}
+    for(const u in q)for(const n in q[u]){const x=q[u][n];if(x&&x.b&&!ANN(x))L.push([x.v==='a'?u:x.b,x.v==='a'?x.b:u,x.t,x.k==='a',x.x===true?u:'']);}}
   EL={...EL,...((await ref('elenco').orderByChild('l').limitToLast(80).get()).val()||{})};
   const man=[...new Set(L.flatMap(x=>[x[0],x[1]]))].filter(u=>u!=='mr'&&!EL[u]).slice(0,60);
   await Promise.all(man.map(async u=>{const x=await ref('elenco/'+u).get().catch(()=>null);if(x&&x.val())EL[u]=x.val();}));
