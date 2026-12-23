@@ -51,7 +51,7 @@ au.onAuthStateChanged(async u=>{
   const up=()=>{if(loaded<3)loaded++;check();};
   ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok'&&!N.auto)toast('Sei stato approvato: ora puoi giocare online!');up();});
   ref('config/auto').on('value',s=>{N.auto=s.val()===true;up();});
-  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();ntfOn();sfOn();
+  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();ntfOn();sfOn();codOn();manuOn();
 });
 let conn=false;ref('.info/connected').on('value',s=>{conn=s.val()===true;N.on=conn;if(!conn)onKey='';if(conn&&R0){presence();if(R0.open&&!R0.guest)showLobby(R0);}meOnline();bar();paint();});
 function check(){
@@ -134,7 +134,7 @@ function hallPaint(){
   {const lg=$('#olg');if(lg)lg.innerHTML=plGrid();}
   const e=$('#oRooms');if(!e||hallPaint.busy){chWatch();return;}
   const L=Object.entries(hall.lobby).filter(([c,o])=>/^[A-Z]{3,10}-\d{3}$/.test(c)&&!CHR.test(c)&&o&&o.host!==N.uid).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,30);
-  e.innerHTML=L.length?L.map(([c,o])=>`<div class="oroom">${avH(o)}<div><b>${esc(o.name)}</b>${isCr(o.host)?'<small class="crs">Creatore del gioco</small>':''}<small>${o.priv===true?IC('lock')+'stanza privata':'aspetta un avversario'}</small></div><button class="cdb" data-oj="${c}" type="button">${o.priv===true?'Bussa':'Entra'}</button></div>`).join(''):'<p class="hint ovuoto">Nessuna stanza libera in questo momento. Aprine una tu!</p>';
+  e.innerHTML=L.length?L.map(([c,o])=>`<div class="oroom">${avH(o)}<div><b>${esc(o.name)}</b>${isCr(o.host)?'<small class="crs">Creatore del gioco</small>':''}<small>${o.priv===true?IC('lock')+'stanza privata':'aspetta un avversario'}, <b class="${o.am===true?'tam':'tpu'}">${o.am===true?'amichevole':'a punti'}</b></small></div><button class="cdb" data-oj="${c}" type="button">${o.priv===true?'Bussa':'Entra'}</button></div>`).join(''):'<p class="hint ovuoto">Nessuna stanza libera in questo momento. Aprine una tu!</p>';
   $('#oRT').textContent=L.length?`Stanze libere adesso: ${L.length}`:'Stanze libere adesso';
   const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o);
   $('#oOn').innerHTML=`<p>Tocca una foto per sfidare</p>${plGrid()}`;chWatch();
@@ -176,8 +176,8 @@ function chSee(){ // qualcuno mi ha sfidato?
   if(bz===2){chHide();return A.forEach(([c,o])=>{if(o.host!==R0.ch.u)chAns(c,false,'#attesa');else if(N.uid<o.host)chAns(c,true);});} // ci siamo sfidati a vicenda: si parte
   if(!A.length)return chHide();if(e&&A.some(([c])=>c===e.dataset.c))return;chHide();const [c,o]=A[0];
   const d=document.createElement('div');d.id='osfida';d.dataset.c=c;d.setAttribute('role','alertdialog');
-  d.innerHTML=`<div>${avH(o)}<h2>${esc(o.name)} ti sfida!</h2>${crN(o.host)}<p>${isCr(N.uid)?'Entri tu, oppure lasci giocare il tuo mago.':'Uno contro uno, adesso.'}</p><button class="big" data-osa="1" type="button">Accetta la sfida</button><button class="big" data-osa="0" type="button" style="margin-top:8px;opacity:.85">${isCr(N.uid)?'Lascia giocare il mago':'Non ora'}</button></div>`;
-  document.body.appendChild(d);SFX.turn();try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(_){}
+  d.innerHTML=`<div>${avH(o)}<h2>${esc(o.name)} ti sfida ${o.am===true?'in amichevole':'a punti'}!</h2>${crN(o.host)}<p class="clavv">${AMT}</p><p>${isCr(N.uid)?'Entri tu, oppure lasci giocare il tuo mago.':'Uno contro uno, adesso.'}</p><button class="big" data-osa="1" type="button">Accetta la sfida</button><button class="big" data-osa="0" type="button" style="margin-top:8px;opacity:.85">${isCr(N.uid)?'Lascia giocare il mago':'Non ora'}</button></div>`;
+  document.body.appendChild(d);if(o.am!==true)valScrivi(d.querySelector('.clavv'),presto(vale({k:'o',a:o.host,b:N.uid,io:'b',x:isCr(N.uid)}),6000).catch(()=>null),prima);SFX.turn();try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(_){}
 }
 function chAns(c,si,why){chNo[c]=1;chHide();if(Object.keys(SFD).length){ref('sfide/'+N.uid).remove().catch(()=>{});SFD={};}if(si){unsheet();document.querySelectorAll('#xconf').forEach(x=>x.remove());if(R0){const o=R0;if(o.guest){o.left=true;ref('rooms/'+o.c+'/pres/'+N.uid).set('via').catch(()=>{});}else if(o.host){o.left=true;stopRoom();ref('rooms/'+o.c).remove().catch(()=>{});}}return joinRoom(c);}setTimeout(chSee,300);
   const q=ref('rooms/'+c+'/knock/'+N.uid);q.set({name:why||'#no',t:TS}).catch(()=>{});}
@@ -193,13 +193,13 @@ function crTempo(r,u){
   r.crT=Date.now()+(da[0]+Math.random()*(da[1]-da[0]))*(CFG.emu?50:1000);
   const t=setInterval(()=>{if(R0!==r||r.guest)return clearInterval(t);if(Date.now()>=r.crT){clearInterval(t);crCede(r);}},1000);
 }
-function crMago(w){gid++;mrGo({name:clean(w.name),av:okAv(w.av)?w.av:null,c:w.cr,u:w.u});}
+function crMago(w){gid++;ui.amic=!!w.am;mrGo({name:clean(w.name),av:okAv(w.av)?w.av:null,c:w.cr,u:w.u});}
 function crCede(r){if(R0!==r||r.guest)return;const w=r.ch;r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();crMago(w);}
-async function challenge(u){
-  unsheet();if(u==='mr'){return mrAsk();}
+async function challenge(u,am){
+  unsheet();ui.amic=!!am;if(u==='mr'){return mrAsk();}
   if(!isCr(u)&&hall.online[u]&&stOf(hall.online[u]))return plAsk(u);
   const o=chi(u);if(!o)return onlineMenu('Questo giocatore non c\'è più.');
-  const off=!hall.online[u],w={u,name:clean(o.name)};if(off)w.off=1;if(isCr(u))w.cr=CR[u];if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u));
+  const off=!hall.online[u],w={u,name:clean(o.name)};if(am)w.am=1;if(off)w.off=1;if(isCr(u))w.cr=CR[u];if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u),am);
   const r=R0;if(!r||!r.ch)return;if(w.cr){crTempo(r,u);if(hall.online[u])setTimeout(()=>{if(R0===r&&!r.guest&&!r.crNo)sfAvvisa(r);},7000);else sfAvvisa(r);return;}if(off)return sfAvvisa(r);
   setTimeout(()=>{if(R0===r&&!r.guest)sfAvvisa(r);},7000); // è online ma non risponde: forse ha il telefono in tasca
 }
@@ -207,7 +207,7 @@ async function challenge(u){
 async function chiama(tipo,o){if(!CFG.w)return false;try{const q=await fetch(CFG.w,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tipo,io:N.uid,token:await au.currentUser.getIdToken(),...o})});return (await q.json()).ok===true;}catch(_){return false;}}
 async function sfAvvisa(r){
   const u=r.ch.u;if(!CFG.w)return;let ok=false;
-  try{const m={};m['sfide/'+u+'/'+N.uid]={name:clean(myName()),t:TS};m['sfidet/'+N.uid]=TS;await db.ref().update(m);ok=await chiama('sfida',{a:u,cr:r.ch.cr?1:0});}catch(_){}
+  try{const m={};m['sfide/'+u+'/'+N.uid]={name:clean(myName()),t:TS,...(r.am?{am:true}:{})};m['sfidet/'+N.uid]=TS;await db.ref().update(m);ok=await chiama('sfida',{a:u,cr:r.ch.cr?1:0});}catch(_){}
   if(R0!==r||r.guest||!$('#oW'))return;
   if(ok)$('#oW').textContent='Avviso mandato sul telefono di '+r.ch.name+'. Aspetto la sua risposta…';
   else if(r.ch.off)$('#oW').textContent='Non sono riuscito ad avvisare '+r.ch.name+'. Riprova tra un minuto.';
@@ -240,7 +240,7 @@ function onlineMenu(msg){
   <details class="ohow"><summary>Come funzionano le stanze</summary>${HOW}</details>
   <button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Torna al menu</button>`);hallPaint();
 }
-function ask(c){showModal(`<h2>${LS.getItem('spells_room')===c?'Rientri in partita?':'Sei stato sfidato!'}</h2><p>Un amico ti aspetta nella sua stanza.</p><button class="big" id="oAskGo" data-c="${c}">Entra nella partita</button><button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Non ora</button>`);}
+function ask(c){showModal(`<h2>${LS.getItem('spells_room')===c?'Rientri in partita?':'Sei stato sfidato!'}</h2><p>Un amico ti aspetta nella sua stanza.</p><p class="clavv" id="oAskT">&nbsp;</p><button class="big" id="oAskGo" data-c="${c}">Entra nella partita</button><button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Non ora</button>`);ref('rooms/'+c+'/am').get().then(s=>{const e=$('#oAskT');if(e)e.textContent=s.val()===true?AMT:'Partita a punti: 3 se vinci, 1 se perdi.';}).catch(()=>{const e=$('#oAskT');if(e)e.remove();});}
 const W=['DRAGO','MAGO','LUNA','FUOCO','GRIFO','TORRE','CORVO','SPADA','RUNA','LUPO','STELLA','CRISTALLO','FENICE','GOLEM','OMBRA','TUONO','PIUMA','GEMMA','ELFO','NEBBIA'];
 const link=c=>location.origin+location.pathname+'?p='+c;
 const SITE=()=>location.origin+location.pathname.replace(/index\.html$/,'');
@@ -248,7 +248,7 @@ const passa=()=>`Vieni a giocare a Spells, il gioco di carte dei maghi! Apri il 
 async function share(){if(navigator.share){try{await navigator.share({title:'Spells',text:'Vieni a giocare a Spells, il gioco di carte dei maghi! Crea il tuo giocatore e sfidami.',url:SITE()});return;}catch(e){if(e&&e.name==='AbortError')return;}}window.open('https://wa.me/?text='+encodeURIComponent(passa()),'_blank');}
 const invite=c=>`Ti sfido a Spells! Apri questo link per entrare nella mia stanza: ${link(c)}`;
 function waitScreen(r){
-  showModal(`<h2>La tua stanza</h2><p class="hint nwait" id="oW"></p><div id="oKn" aria-live="polite"></div>
+  showModal(`<h2>La tua stanza</h2><p class="clavv">${r.am?AMT:'Partita a punti: 3 se vinci, 1 se perdi.'}</p><p class="hint nwait" id="oW"></p><div id="oKn" aria-live="polite"></div>
   <button id="oPrivT" type="button" class="opt" role="switch"></button>
   <button class="big" id="oPl" type="button">${IC('chat')}Cerca giocatore online</button><p class="hint">Tocchi la sua foto e gli mandi la sfida: la stanza diventa privata, solo per voi due.</p>
   <p>Come funziona</p>${HOW}
@@ -390,16 +390,16 @@ function stopRoom(){
   const p=ref('rooms/'+r.c+'/pres/'+N.uid);p.onDisconnect().cancel();if(!r.left)p.set(false).catch(()=>{});
   const b=$('#netbar');if(b)b.remove();meOnline();setTimeout(chSee,300);
 }
-function showLobby(r){const l=ref('lobby/'+r.c);l.onDisconnect().remove();l.set({host:N.uid,...mine(),priv:!!r.priv,t:TS}).catch(()=>toast('Non riesco a mostrare la stanza agli altri.'));}
+function showLobby(r){const l=ref('lobby/'+r.c);l.onDisconnect().remove();l.set({host:N.uid,...mine(),priv:!!r.priv,...(r.am?{am:true}:{}),t:TS}).catch(()=>toast('Non riesco a mostrare la stanza agli altri.'));}
 async function leaveRoom(){if(garaLeggi()&&G&&G.net&&!G.over)await Promise.race([garaPersa(),new Promise(f=>setTimeout(f,2500))]);if(R0){const r=R0;r.left=true;ref('rooms/'+r.c+'/pres/'+N.uid).set('via').catch(()=>{});if(r.host&&!r.guest)ref('rooms/'+r.c).remove().catch(()=>{});}LS.removeItem('spells_room');startMenu();}
 function on(r,p,ev,f){const q=ref('rooms/'+r.c+'/'+p);const h=q.on(ev,f,()=>{});r.off.push(()=>q.off(ev,h));}
 function findRooms(){const e=$('#oRooms'),b=$('#oFind');if(!e||hallPaint.busy)return;hallPaint.busy=true;b.disabled=true;b.textContent='Cerco…';e.innerHTML='<p class="hint ovuoto nwait">Cerco le stanze libere…</p>';setTimeout(()=>{hallPaint.busy=false;const x=$('#oFind');if(x){x.disabled=false;x.textContent='Cerca stanze';}hallPaint();},1100);}
-async function createRoom(w){
+async function createRoom(w,am){
   await Promise.race([Promise.resolve(garaPersa()),new Promise(f=>setTimeout(f,2500))]);
   const old=LS.getItem('spells_room');if(old)ref('rooms/'+old).remove().catch(()=>{});
   for(let k=0;k<6;k++){
     const c=(w||W[rnd(W.length)])+'-'+(100+rnd(900));
-    try{await ref('rooms/'+c).set({host:N.uid,t:TS,priv:!!w,info:{[N.uid]:mine()},pres:{[N.uid]:true}});}catch(_){continue;}
+    try{await ref('rooms/'+c).set({host:N.uid,t:TS,priv:!!w,...(am?{am:true}:{}),info:{[N.uid]:mine()},pres:{[N.uid]:true}});}catch(_){continue;}
     LS.setItem('spells_room',c);LS.setItem('spells_open',c);return openRoom(c);
   }
   onlineMenu('Non riesco a creare la partita. Riprova.');
@@ -426,7 +426,7 @@ async function openRoom(c){
   knockStop();stopRoom();gid++;const my=gid;joinLink=null;try{if(location.search)history.replaceState(null,'',location.pathname);}catch(_){}
   const host=(await ref('rooms/'+c+'/host').get()).val();if(my!==gid)return;
   if(!host){LS.removeItem('spells_room');return onlineMenu('La partita non esiste più.');}
-  const r=R0={c,host:host===N.uid,off:[],evs:{},pv:{},wake:[],opp:null,oppUid:null,L:0,info:null};N.room=c;presence();
+  const r=R0={c,host:host===N.uid,off:[],evs:{},pv:{},wake:[],opp:null,oppUid:null,L:0,info:null};N.room=c;presence();r.am=(await ref('rooms/'+c+'/am').get().catch(()=>({val:()=>null}))).val()===true;if(my!==gid||R0!==r)return;
   const kick=()=>{const w=r.wake;r.wake=[];w.forEach(f=>f());};r.kick=kick;
   r.open=r.host&&LS.getItem('spells_open')===c;r.priv=r.host&&(await ref('rooms/'+c+'/priv').get()).val()===true;if(my!==gid||R0!==r)return;
   if(r.host){r.ch=CHR.test(c)?chGet():null;if(r.ch)chWait(r);else waitScreen(r);on(r,'knock','value',s=>{if(r.ch){const K=s.val()||{};if(r.guest)return;Object.keys(K).forEach(u=>{if(u!==r.ch.u)return answer(u,false);const n=K[u].name;if(n[0]==='#')chEnd(r,r.ch.name+(n==='#occupato'?' è già impegnato in un\'altra partita.':n==='#attesa'?' sta aspettando la risposta a un\'altra sfida.':' non può giocare adesso.'));else answer(u,true);});return;}const o=r.knock||{};r.knock=s.val()||{};const nw=Object.keys(r.knock).filter(u=>!o[u]);if(nw.length&&!r.guest){nw.forEach(u=>{if(r.ansd)delete r.ansd[u];});if(r.priv){SFX.turn();toast(clean(r.knock[nw[0]].name)+' vuole entrare nella tua stanza');try{navigator.vibrate&&navigator.vibrate(200);}catch(_){}}else nw.forEach(u=>answer(u,true));}waitPaint(r);});}else showModal('<h2>Ci siamo quasi…</h2><p>Mi collego alla partita.</p><button class="big" id="oLeave" style="opacity:.85">Annulla</button>');
@@ -445,7 +445,7 @@ function bar(){
   let b=$('#netbar');const r=R0;let t='';
   if(r&&G&&G.net){const v=(r.presAll||{})[r.oppUid];
     if(!conn)t='Sei senza linea: provo a ricollegarmi…';else if(v==='via')t='';else if(v===false)t=offT?`${G.players[1].name} è offline: se non rientra vinci tu tra ${(q=>Math.floor(q/60)+':'+String(q%60).padStart(2,'0'))(Math.max(0,Math.ceil((OFF-(Date.now()-offT))/1000)))}`:`${G.players[1].name} si è scollegato: aspetto che rientri…`;
-    if(v==='via'&&!r.gone&&!G.over){if(G.turns>=((garaIo()||{}).x?1:3))assegnata(r,true);else{r.gone=1;gid++;closePick();showModal(`<h2>Partita interrotta</h2><p>${G.players[1].name} ha abbandonato la partita.</p><button class="big" id="oLeave">Torna al menu</button>`);}}
+    if(v==='via'&&!r.gone&&!G.over){if(!r.am&&G.turns>=((garaIo()||{}).x?1:3))assegnata(r,true);else{r.gone=1;gid++;closePick();showModal(`<h2>Partita interrotta</h2><p>${G.players[1].name} ha abbandonato la partita.</p><button class="big" id="oLeave">Torna al menu</button>`);}}
     if(v==='via'&&G.over&&$('#oRe')){$('#oRe').disabled=true;$('#oReT').textContent=G.players[1].name+' è uscito.';}}
   if(!t){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='netbar';document.body.appendChild(b);}b.textContent=t;
 }
@@ -612,13 +612,50 @@ function netFinish(r){
   showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>${title}</h2><p>${me?'Hai':w.name+' ha'} messo in campo ${kind}.</p><div class="wf">${COLORS.map(c=>miniHTML(G.winner,c)).join('')}</div>
   <button class="big" id="oRe">Rivincita</button><p class="hint" id="oReT"></p><button class="big" id="oLeave" style="opacity:.85">Torna al menu</button></div>`);gara2(me);bar();
 }
+/* ----- aggiornamenti ----- il gestore chiude il gioco mentre si lavora; quando riapre esce «Ci sono novità» una volta sola */
+let manu=false,novT=0;
+const inPartita=()=>!!(G&&!G.over&&!ui.menu&&!$('#mAnch'));
+function manuVedi(){
+  const e=$('#manut'),si=manu&&!isCr(N.uid)&&(!inPartita()||!!e);if(!si){if(e)e.remove();return;}if(e||$('#nblock'))return;
+  knockStop();stopRoom();gid++;closePick();unsheet();chHide();const d=document.createElement('div');d.id='manut';d.setAttribute('role','alert');
+  d.innerHTML='<div><img src="img/logo.png" alt="Spells"><h2>L\'applicazione è in aggiornamento</h2><p class="nwait">Torna tra poco: si riapre da sola.</p><p>Tranquillo, non perdi niente: giocatore, carte, tornei e punti restano salvati.</p></div>';document.body.appendChild(d);
+}
+const manuOn=()=>{ref('config/manut').on('value',s=>{const era=manu;manu=s.val()===true;if(era&&!manu&&$('#manut'))return location.reload();manuVedi();},()=>{});ref('config/nov').on('value',s=>{novT=+s.val()||0;},()=>{});};
+setInterval(manuVedi,1500);
+const libero=()=>can()&&!manu&&!R0&&!KN&&$('#mAnch')&&!$('#modal').hidden&&!$('#splash')&&!document.querySelector('.osheet,#osfida,#nblock,#manut');
+setInterval(()=>{if(!hasProfile())return;const v=+LS.getItem('spells_nov');if(novT&&!v&&!LS.getItem('spells_reg'))return LS.setItem('spells_nov',String(novT));if(!libero())return;
+  const n=Date.now();if(n>=NAT&&n<NAT+13*864e5&&LS.getItem('spells_nat')!=='26'){LS.setItem('spells_nat','26');SFX.win();return sheet('ochi','<svg class="nstar" viewBox="0 0 100 100"><use href="#star"/></svg><h2>Buon Natale!</h2><p>Il team di Spells ti regala <b>15 punti</b> in classifica.</p><button class="big" data-ocl="" type="button">Guarda la classifica</button><button class="big ami" data-ox="1" type="button">Grazie!</button>');}
+  if(novT>v){LS.setItem('spells_nov',String(novT));SFX.confirm();sheet('ochi','<svg class="nstar" viewBox="0 0 100 100"><use href="#star"/></svg><h2>Ci sono novità!</h2><p>Spells è stato aggiornato: scoprile giocando.</p><button class="big" data-ox="1" type="button">Scoprile</button>');}
+},1700);
+/* versione nuova sul sito: se sono nel menu il gioco si ricarica da solo */
+let verT=0;async function versione(){
+  if(!CFG.v||document.hidden||Date.now()-verT<60000)return;verT=Date.now();
+  try{const v=(await (await fetch('versione.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(!/^[0-9a-f]{10}$/.test(v)||v===CFG.v||sessionStorage.getItem('spells_ver')===v)return;
+    if(R0||KN||inPartita()||document.querySelector('.osheet,#osfida')||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))){verT=0;return;}
+    sessionStorage.setItem('spells_ver',v);showModal('<h2>Aggiornamento</h2><p class="hint nwait">Spells si sta aggiornando…</p>');await LS.flush();setTimeout(()=>location.replace(location.pathname+'?v='+v),900);
+  }catch(_){}
+}
+setInterval(versione,15000);document.addEventListener('visibilitychange',versione);setTimeout(versione,2500);
+
+/* ----- codice del mazzo ----- lo crea il gestore: qui arriva solo l'impronta, da cui il codice non si ricava */
+let codH=LS.getItem('spells_cod')||'',codV=!!codH;
+const codOn=()=>ref('config/cod').on('value',s=>{codV=true;codH=s.val()||'';if(codH)LS.setItem('spells_cod',codH);},()=>{});
+async function codUsa(){
+  const v=(($('#cdIn')||{}).value||'').toUpperCase().replace(/[^A-Z0-9]/g,''),b=$('#cdGo'),di=x=>{const m=$('#cdMsg');if(m)m.textContent=x;};if(!v)return di('Scrivi il codice che trovi nel mazzo.');
+  if(!codV)return di('Serve la linea per controllare il codice: riprova tra poco.');b.disabled=true;let ok=false;
+  try{if(!codH)ok=codeOk(v);else{const [s,h]=codH.split('.'),k=await crypto.subtle.importKey('raw',new TextEncoder().encode(v),'PBKDF2',false,['deriveBits']),q=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(s),iterations:150000},k,128);ok=[...new Uint8Array(q)].map(x=>x.toString(16).padStart(2,'0')).join('')===h;}}catch(_){}
+  b.disabled=false;if(!ok){SFX.back();return di('Codice non valido. Controlla di averlo scritto bene.');}
+  ui.ltdU=true;LS.setItem('spells_ltd_unlocked','1');SFX.confirm();unlockAnim(()=>startMenu());
+}
+
 /* ----- classifica -----
    Contano le partite online uno contro uno, comprese quelle con i creatori e con Mr Processore.
    Ogni partita è una riga che non si può più cambiare; la classifica si calcola da quelle righe. */
 const GK='spells_gara',mese=d=>new Date(d).toISOString().slice(0,7),tenta=q=>q.then(()=>true,()=>false);
 const garaLeggi=()=>{try{return JSON.parse(LS.getItem(GK)||'null');}catch(_){return null;}};
 const sfidaCr=(c,a,b)=>CHR.test(c)&&isCr(b); // solo quando è il creatore a essere sfidato
-const garaIo=()=>!G?null:G.net&&R0&&R0.gn?{k:'o',c:R0.c,n:R0.gn,m:R0.gm,a:R0.host?N.uid:R0.oppUid,b:R0.host?R0.oppUid:N.uid,io:R0.host?'a':'b',x:sfidaCr(R0.c,R0.host?N.uid:R0.oppUid,R0.host?R0.oppUid:N.uid)}:G.level==='immenso'?{k:'c',id:G.rid||(G.rid=String(Date.now())+rnd(1e6)),b:G.mrw&&G.mrw.u||'mr',x:!!(G.mrw&&G.mrw.u)}:null;
+const amici=()=>!!G&&(G.net?!!(R0&&R0.am):!!G.am); // partita amichevole: non tocca la classifica
+const garaIo=()=>!G||amici()?null:G.net&&R0&&R0.gn?{k:'o',c:R0.c,n:R0.gn,m:R0.gm,a:R0.host?N.uid:R0.oppUid,b:R0.host?R0.oppUid:N.uid,io:R0.host?'a':'b',x:sfidaCr(R0.c,R0.host?N.uid:R0.oppUid,R0.host?R0.oppUid:N.uid)}:G.level==='immenso'?{k:'c',id:G.rid||(G.rid=String(Date.now())+rnd(1e6)),b:G.mrw&&G.mrw.u||'mr',x:!!(G.mrw&&G.mrw.u)}:null;
 const garaId=g=>g?g.k+(g.id||g.c+'/'+g.n):'';
 let clC={};try{risQ=JSON.parse(LS.getItem('spells_ris')||'[]');}catch(_){}
 function garaVia(){const g=garaIo(),o=garaLeggi();if(!g||G.turns<(g.x?1:3)||LS.getItem('spells_gfin')===garaId(g)||garaId(g)===garaId(o))return;if(o)risMetti(o,false,'a');LS.setItem(GK,JSON.stringify(g));} // da qui in poi chi abbandona perde
@@ -634,6 +671,7 @@ async function risManda(){
   risQ=[...resto,...risQ];LS.setItem('spells_ris',JSON.stringify(risQ));risB=false;clC={};if(risQ.length)setTimeout(risManda,65000);
 }
 let pid='';async function pidFai(){try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('spells-'+recCode()));pid=[...new Uint8Array(h)].slice(0,10).map(x=>x.toString(16).padStart(2,'0')).join('');}catch(_){}return pid;} // resta uguale se il giocatore cambia telefono
+const NAT=Date.UTC(2026,11,24,23); // 25 dicembre 2026, mezzanotte in Italia
 async function clDati(per){
   const c=clC[per];if(c&&Date.now()-c.t<20000)return c.r;
   const m=mese(Date.now()),v=(await ref(per==='mese'?'ris/'+m:'ris').get()).val()||{},M=per==='mese'?{[m]:v}:v,L=[];
@@ -649,10 +687,11 @@ async function clDati(per){
   // punti: vinta 3, persa 1, vinta perché l'altro se ne va 2, abbandono 0; al massimo 2 partite al giorno con la stessa persona.
   // Chi sfida un creatore: una volta al giorno, +10 se vince e -5 se perde. Il creatore sfidato prende i punti normali; tra due creatori +10 e -5 per tutti e due. Mai sotto zero.
   const dai=(k,n,v)=>{const x=R[k];if(!x)return;x.s=Math.max(0,x.s+n);if(v)x.v++;else x.p++;};
-  for(const [w,l,q,ab,sf] of L.sort((x,y)=>x[2]-y[2])){const a=gr(w),b=gr(l);if(a===b)continue;const z=sf?gr(sf):'',cc=sf&&isCr(sf),k=dCh(z||[a,b].sort().join('|'),!!z,q);
+  let dono=Date.now()>=NAT&&(per==='sempre'||m==='2026-12');const regala=()=>{if(dono){dono=false;for(const k in R)R[k].s+=15;}}; // regalo di Natale 2026: 15 punti a tutti
+  for(const [w,l,q,ab,sf] of L.sort((x,y)=>x[2]-y[2])){if(q>=NAT)regala();const a=gr(w),b=gr(l);if(a===b)continue;const z=sf?gr(sf):'',cc=sf&&isCr(sf),k=dCh(z||[a,b].sort().join('|'),!!z,q);
     if((D[k]||0)>=(z?1:2))continue;if(!(z===a&&ab))D[k]=(D[k]||0)+1; // se è il creatore ad andarsene, la sfida del giorno resta
     dai(a,ab?2:z===a||cc?10:3,1);dai(b,z===b||cc?-5:ab?0:1,0);}
-  const r=Object.values(R).sort((x,y)=>y.s-x.s||y.v-x.v||(y.v+y.p>0)-(x.v+x.p>0)||x.p-y.p||x.name.localeCompare(y.name));
+  regala();const r=Object.values(R).sort((x,y)=>y.s-x.s||y.v-x.v||(y.v+y.p>0)-(x.v+x.p>0)||x.p-y.p||x.name.localeCompare(y.name));
   let pos=0;r.forEach((x,i)=>{const z=r[i-1];x.pos=x.v+x.p?(z&&z.s===x.s&&z.v===x.v&&z.p===x.p?z.pos:i+1):0;});
   clC[per]={t:Date.now(),r,D,gr};return r;
 }
@@ -671,24 +710,29 @@ let valO={id:'',q:null};
 function valDi(g){const id=garaId(g);if(valO.id!==id)valO={id,q:presto(vale(g),6000).catch(()=>null)};return valO.q;}
 function valScrivi(e,q,f){if(!e)return;e.innerHTML='&nbsp;';q.then(v=>{if(e.isConnected){if(v)e.textContent=f(v);else e.remove();}});}
 const _smo=showModal;showModal=function(h){_smo(h);
-  if(h.includes('class="dgrid"')&&G&&(G.net||G.level==='immenso')){const g=garaIo(),m=$('#dmsg');if(g&&m){m.insertAdjacentHTML('beforebegin','<p class="clavv"></p>');valScrivi($('#modal .clavv'),valDi(g),prima);}}};
-const _plA=plAsk;plAsk=function(u){_plA(u);const b=$('#ochi [data-osf]');if(!b||!can())return;b.insertAdjacentHTML('beforebegin','<p class="clavv"></p>');
-  const x=u!=='mr'&&isCr(u);valScrivi($('#ochi .clavv'),presto(vale({k:'c',b:u,x}),6000).catch(()=>null),prima);};
+  if(h.includes('class="dgrid"')&&G&&(G.net||G.level==='immenso')){if(!G.net&&!G.turns)G.am=!!ui.amic;const g=garaIo(),m=$('#dmsg');if(m&&amici())m.insertAdjacentHTML('beforebegin','<p class="clavv">'+AMT+'</p>');if(g&&m){m.insertAdjacentHTML('beforebegin','<p class="clavv"></p>');valScrivi($('#modal .clavv'),valDi(g),prima);}}};
+const AMT='Amichevole: si gioca per divertirsi, la classifica non cambia.';
+const _plA=plAsk;plAsk=function(u){_plA(u);const b=$('#ochi [data-osf]');if(!b||!can())return; // si sceglie: a punti o amichevole
+  b.textContent='Sfida a punti';b.insertAdjacentHTML('beforebegin','<p class="clavv"></p>');b.insertAdjacentHTML('afterend',`<button class="big ami" data-osf="${u}" data-am="1" type="button">Amichevole</button>`);
+  const x=u!=='mr'&&isCr(u),q=presto(vale({k:'c',b:u,x}),6000).catch(()=>null);
+  valScrivi($('#ochi .clavv'),q,v=>v.n>=(v.x?1:2)?(v.x?'Hai già fatto la sfida a punti di oggi contro un creatore.':'Oggi tra voi due i punti sono finiti.')+' Da domani si ricomincia: intanto potete giocare un\'amichevole.':prima(v));
+  q.then(v=>{if(v&&v.n>=(v.x?1:2)&&b.isConnected)b.remove();});};
 async function gara2(win,come){ // fine partita: segno il risultato e dico quanti punti vale
+  if(amici()){ui.amic=G.net?ui.amic:true;const h=$('#modal .win h2');if(h&&!$('#modal .clavv'))h.insertAdjacentHTML('afterend','<p class="clavv">Era un\'amichevole: la classifica non cambia.</p>');return;}
   const g=garaIo();if(!g)return;const q=valO.id===garaId(g)?valO.q:valDi(g);clBtn();const p=$('#modal .win h2,#modal h2');if(p&&!$('#modal .clavv')){p.insertAdjacentHTML('afterend','<p class="clavv"></p>');valScrivi($('#modal .clavv'),q,v=>dopo(v,win,come==='a'));}
   await presto(q,2500).catch(()=>{});return garaFine(win,come);
 }
 /* chi resta offline 5 minuti perde la partita, che va a chi è rimasto */
 const OFF=CFG.emu?20000:300000;let offT=0,garaOff=null;
 function garaSegui(r){ // la partita può finire anche dall'altro telefono: guardo la riga del risultato
-  if(garaOff)garaOff();const n=r.gn,q=ref(`ris/${r.gm}/o/${r.c}/${n}`),h=q.on('value',s=>{const x=s.val();if(!x||x.k!=='a'||R0!==r||r.gn!==n||!G||!G.net||G.over)return;assegnata(r,x.v===(r.host?'a':'b'));},()=>{});garaOff=()=>{q.off('value',h);garaOff=null;};r.off.push(()=>{if(garaOff)garaOff();});
+  if(garaOff)garaOff();if(r.am)return;const n=r.gn,q=ref(`ris/${r.gm}/o/${r.c}/${n}`),h=q.on('value',s=>{const x=s.val();if(!x||x.k!=='a'||R0!==r||r.gn!==n||!G||!G.net||G.over)return;assegnata(r,x.v===(r.host?'a':'b'));},()=>{});garaOff=()=>{q.off('value',h);garaOff=null;};r.off.push(()=>{if(garaOff)garaOff();});
 }
 function assegnata(r,mia){
   if(r.gone)return;r.gone=1;gid++;closePick();{const b=$('#bExit');if(b)b.hidden=true;}const n=G.players[1].name,via=(r.presAll||{})[r.oppUid]==='via';
   showModal(mia?`<h2>Hai vinto tu!</h2><p>${via?n+' ha abbandonato la partita.':n+' è rimasto offline per 5 minuti.'}</p><button class="big" id="oLeave">Torna al menu</button>`:`<h2>Partita persa</h2><p>Sei rimasto offline più di 5 minuti: la partita è andata a ${n}.</p><button class="big" id="oLeave">Torna al menu</button>`);
   if(mia)SFX.win();else SFX.lose();const g=garaIo();if(garaId(g)===garaId(garaLeggi()))LS.removeItem(GK);return gara2(mia,'a');
 }
-setInterval(()=>{const r=R0;if(!r||!G||!G.net||G.over||r.gone||!r.gn){offT=0;return;}
+setInterval(()=>{const r=R0;if(!r||!G||!G.net||G.over||r.gone||!r.gn||r.am){offT=0;return;}
   if(!conn||document.hidden||(r.presAll||{})[r.oppUid]!==false){if(offT){offT=0;bar();}return;}
   if(!offT)offT=Date.now();if(Date.now()-offT>=OFF){offT=0;const b=$('#netbar');if(b)b.remove();assegnata(r,true);}else bar();},1000);
 /* partite sul mio telefono contro Mr Processore o un creatore: stessa regola dei 5 minuti */
@@ -699,7 +743,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||!G||G.over
 let clP='mese';
 async function clApri(per){
   clP=per||clP;const TB=[['mese','Questo mese'],['sempre','Di sempre']].map(([k,n])=>`<button type="button" data-ocl="${k}" class="${k===clP?'on':''}" aria-pressed="${k===clP}">${n}</button>`).join('');
-  if(!$('#ocl'))sheet('ocl',`<h2>Classifica</h2><div class="cltab"></div><div id="clL"></div><p class="hint">Tocca un giocatore per sfidarlo.</p><details class="clreg"><summary>Come si fanno i punti</summary><ul><li><b>3 punti</b> se vinci una partita online uno contro uno, <b>1</b> se perdi ma giochi fino alla fine.</li><li><b>2 punti</b> se l'altro abbandona o resta offline 5 minuti. Chi se ne va prende <b>0</b>.</li><li>Con la stessa persona contano <b>2 partite al giorno</b>. Poi potete giocare quanto volete, senza punti.</li><li><b>Sfida del giorno:</b> una volta al giorno puoi sfidare a punti un creatore. Se vinci <b>+10</b>, se perdi <b>−5</b>.</li><li>Sotto zero non si va mai.</li></ul></details><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);
+  if(!$('#ocl'))sheet('ocl',`<h2>Classifica</h2><div class="cltab"></div><div id="clL"></div><p class="hint">Tocca un giocatore per sfidarlo.</p><details class="clreg"><summary>Come si fanno i punti</summary><ul><li><b>3 punti</b> se vinci una partita a punti online, <b>1</b> se perdi ma giochi fino alla fine.</li><li><b>2 punti</b> se l'altro abbandona o resta offline 5 minuti. Chi se ne va prende <b>0</b>.</li><li>Con la stessa persona contano <b>2 partite al giorno</b>. Poi potete giocare quanto volete, senza punti.</li><li><b>Sfida del giorno:</b> una volta al giorno puoi sfidare a punti un creatore. Se vinci <b>+10</b>, se perdi <b>−5</b>.</li><li><b>Amichevole:</b> quando sfidi puoi scegliere di giocare senza punti. Non conta niente e non consuma le partite del giorno.</li><li>Sotto zero non si va mai.</li></ul></details><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);
   $('#ocl .cltab').innerHTML=TB;$('#clL').innerHTML='<p class="hint nwait">Carico la classifica…</p>';const q=clP;
   try{await risManda();const r=await clDati(q);if(!$('#clL')||clP!==q)return;
     const riga=x=>{const av=x.u==='mr'?`<span class="av ph" style="background-image:url('${mrImg()}')"></span>`:avH(x);return `<button type="button" class="clr${x.io?' io':''}${x.pos&&x.pos<4&&x.s?' m'+x.pos:''}" ${x.io?'disabled':`data-opl="${x.u}"`}><i class="clp">${x.pos||'–'}</i>${av}<span class="cln"><b>${esc(x.name)}${x.io?' (tu)':''}</b>${isCr(x.u)?'<small>Creatore del gioco</small>':''}</span><span class="clv"><b>${x.s}</b> ${x.s===1?'punto':'punti'}<small>${x.v} ${x.v===1?'vinta':'vinte'}, ${x.p} ${x.p===1?'persa':'perse'}</small></span></button>`;};
@@ -714,7 +758,7 @@ const _hdr=syncHeader;syncHeader=function(){_hdr();if(G&&G.net)$('#sub').textCon
 const _exit=exitAsk;
 exitAsk=function(){
   if(!(G&&G.net&&R0)){_exit();if(G&&G.level==='immenso'&&garaLeggi()&&$('#xconf p'))$('#xconf p').textContent='Puoi riprenderla dal menu, ma se resti fuori più di 5 minuti la perdi. Se esci senza salvare è persa subito.';return;}if($('#xconf'))return;
-  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.host?'La partita gira sul tuo telefono: se esci si ferma, e se non rientri entro 5 minuti la perdi.':'Puoi rientrare dal menu «Gioca Online», ma se resti fuori più di 5 minuti la perdi.'}${garaLeggi()&&!G.over?' Anche se abbandoni la partita è persa.':''}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
+  const o=document.createElement('div');o.id='xconf';o.innerHTML=`<div class="xp"><h2>Esci dalla partita?</h2><p>${R0.am?(R0.host?'La partita gira sul tuo telefono: se esci, si ferma finché non rientri.':'Puoi rientrare dal menu «Gioca Online».'):R0.host?'La partita gira sul tuo telefono: se esci si ferma, e se non rientri entro 5 minuti la perdi.':'Puoi rientrare dal menu «Gioca Online», ma se resti fuori più di 5 minuti la perdi.'}${garaLeggi()&&!G.over?' Anche se abbandoni la partita è persa.':''}</p><div class="choices"><button id="oOut">Esci e rientra dopo</button><button id="oQuit">Abbandona la partita</button><button id="xBack" class="ghost">Continua a giocare</button></div></div>`;document.body.appendChild(o);SFX.modal();
 };
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m);}catch(_){prompt('Copia questo testo:',t);}}
 async function recover(){
@@ -731,7 +775,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('[data-ocl]',e=>clApri(e.dataset.ocl))||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>{const u=e.dataset.opl;if(e.closest('#ochi'))unsheet();plAsk(u);})||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('[data-ocl]',e=>clApri(e.dataset.ocl))||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>{const u=e.dataset.opl;if(e.closest('#ochi'))unsheet();plAsk(u);})||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf,!!e.dataset.am);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',()=>sheet('ochi',`<h2>Che partita vuoi?</h2><p>Chi entra nella stanza lo vede prima.</p><button class="big" data-onw="0" type="button">Stanza a punti</button><button class="big ami" data-onw="1" type="button">Stanza amichevole</button><button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>`))||h('[data-onw]',e=>{e.disabled=true;const am=e.dataset.onw==='1';unsheet();createRoom('',am);})||h('#cdGo',codUsa)||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -741,6 +785,8 @@ const css=document.createElement('style');css.textContent=`
 #ntoast.on{transform:translate(-50%,0);opacity:1}
 .osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ontf ol{text-align:left;padding-left:22px;margin:10px 0 14px;line-height:1.45}#ontf li{margin:0 0 7px}#ontf li b{color:#ffe08a}#omsg>div,#ontf>div{max-height:84vh;overflow-y:auto}#omsg .ms{margin:10px 0 14px}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div,#ocl>div{max-height:84vh;overflow-y:auto}#ocl{z-index:91}#ocl>div{padding:18px 12px}
+#manut{position:fixed;inset:0;z-index:190;background:radial-gradient(120% 75% at 50% 42%,#2a1d58,#0e0822);display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px;font-size:17px;line-height:1.5}#manut img{width:min(64vw,280px)}#manut h2{color:#ffe08a;font:700 23px Cinzel,Georgia,serif;margin:26px 0 8px}.nstar{width:64px;height:64px;fill:#ffd166;filter:drop-shadow(0 0 12px rgba(255,209,102,.7))}
+.osheet .big.ami{margin-top:8px;background:rgba(255,255,255,.06);color:#ffe9a8;border:1.5px solid #e9c46a;box-shadow:none;text-shadow:none}.tam{color:#9fd8ff;font-weight:600}.tpu{color:#ffe08a;font-weight:600}
 .clavv{margin:8px 0;padding:8px 10px;border-radius:11px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.4);color:#ffe9a8!important;font-size:14px;line-height:1.35;text-align:center}#modal .clavv{position:relative;z-index:1}.clreg{text-align:left;margin:0 0 12px;font-size:14px}.clreg summary{color:#ffe08a;font-weight:700;text-align:center;padding:9px;cursor:pointer}.clreg ul{margin:4px 0 0;padding-left:20px}.clreg li{margin:0 0 7px;line-height:1.4}
 .cltab{display:flex;gap:8px;margin:8px 0 12px}.cltab button{flex:1;padding:10px 6px;font:600 14px system-ui;border-radius:12px;border:1px solid rgba(233,196,106,.5);background:rgba(0,0,0,.3);color:#e9d9a8}.cltab .on{background:linear-gradient(#ffeaa6,#d9a53c);color:#201400;border-color:#fff3c4}
 .clr{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 6px;padding:7px 10px 7px 6px;border-radius:13px;border:1px solid rgba(233,196,106,.28);background:rgba(0,0,0,.28);color:#f1e3b8;text-align:left;box-shadow:none;opacity:1!important}.clr.io{border-color:#ffe08a;background:rgba(255,209,102,.16)}

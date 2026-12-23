@@ -33,6 +33,8 @@ textarea{width:100%;font:17px/1.4 system-ui,sans-serif;padding:12px 14px;border-
 <section id="vM" hidden><div class="avv" id="avv"></div><div class="due" id="mt"></div><div id="ml"></div><div id="mc" hidden></div></section>
 <section id="vG">
 <label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br><span id="autoT">Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online.</span></span></label>
+<label class="auto"><input type="checkbox" id="man"><span><b>Spells in aggiornamento</b><br><span id="manT"></span></span></label>
+<div class="avv" id="codB"></div>
 <div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p></section><p class="err" id="err3" role="alert"></p><button id="out">Esci</button></main>
 </div>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script>
@@ -173,12 +175,34 @@ function avvisi(){
 $('sG').onclick=()=>sez(false);$('sM').onclick=()=>sez(true);if(location.hash==='#messaggi')sez(true);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='messaggi')sez(true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawM();});
+/* ----- codice del mazzo: il codice in chiaro lo legge solo il gestore, al gioco arriva solo l'impronta ----- */
+const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),puro=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+let cod=null,codE=false,codM=false,codMsg='';
+const codNuovo=()=>{const a=crypto.getRandomValues(new Uint8Array(8)),s=[...a].map(x=>AB[x%32]).join('');return 'MAGO-'+s.slice(0,4)+'-'+s.slice(4);};
+async function codSalva(v){
+  const c=puro(v);if(c.length<8){codMsg='Metti almeno 8 lettere o numeri: se è corto si indovina.';return codDraw(v);}
+  try{const s=hex(crypto.getRandomValues(new Uint8Array(8))),k=await crypto.subtle.importKey('raw',new TextEncoder().encode(c),'PBKDF2',false,['deriveBits']),h=hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(s),iterations:150000},k,128));
+    await db.ref().update({'segreti/codice':{c:v.trim().toUpperCase().slice(0,30),t:firebase.database.ServerValue.TIMESTAMP},'config/cod':s+'.'+h});codM=false;codMsg='Codice salvato: vale da subito.';}
+  catch(_){codMsg='Non riuscito: hai incollato le regole nuove su Firebase?';}
+  codDraw();
+}
+function codDraw(v){
+  const b=$('codB'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.type='button';e.onclick=f;b.append(e);return e;};b.replaceChildren(el('b','','Codice per sbloccare le carte limitate'));
+  if(codE)return b.append(el('div','d','Per usarlo incolla prima le regole nuove su Firebase.'));
+  if(codM){const i=el('input');i.type='text';i.value=v||codNuovo();i.maxLength=30;i.autocapitalize='characters';i.autocomplete='off';i.spellcheck=false;i.setAttribute('aria-label','Nuovo codice');i.style.margin='10px 0 0';
+    b.append(el('div','d',cod?'Il codice di adesso smette di funzionare. Chi ha già sbloccato le carte le tiene.':'Te ne propongo uno difficile da indovinare. Puoi scriverne uno tuo.'),i);bt('Salva questo codice','go',()=>codSalva(i.value));bt('Proponi un altro','',()=>{i.value=codNuovo();});bt('Annulla','',()=>{codM=false;codMsg='';codDraw();});}
+  else if(cod){const r=el('div','rc');r.append(el('span','','Codice'),el('b','',cod.c));b.append(r,el('div','d','Creato: '+quando(cod.t)+'. Lo vedi solo tu. Dallo a chi compra il mazzo.'));bt('Copia il codice','',e=>{navigator.clipboard.writeText(cod.c).then(()=>{codMsg='Copiato.';codDraw();},()=>{});});bt('Cambia codice','',()=>{codM=true;codMsg='';codDraw();});}
+  else{b.append(el('div','d','Adesso vale ancora «Spells», troppo facile da indovinare.'));bt('Crea il codice nuovo','go',()=>{codM=true;codMsg='';codDraw();});}
+  if(codMsg)b.append(el('p','d',codMsg));
+}
 const arrG={};
 const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{arrG[p]=1;f(s.val());draw();drawM();elenco();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
 au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};M={};I={};V={};apri=null;const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
-  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;$('autoT').textContent=auto?'Acceso: chi si iscrive gioca online subito. Puoi sempre bloccarlo.':'Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online. Chi è già approvato resta approvato.';});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};draw();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;$('autoT').textContent=auto?'Acceso: chi si iscrive gioca online subito. Puoi sempre bloccarlo.':'Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online. Chi è già approvato resta approvato.';});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('config/manut'),h=r.on('value',s=>manDi(s.val()===true),()=>{});subs.push(()=>r.off('value',h));}{const r=db.ref('segreti/codice'),h=r.on('value',s=>{cod=s.val();codE=false;if(!codM)codDraw();},()=>{codE=true;codDraw();});subs.push(()=>r.off('value',h));}{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};draw();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
 try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
 $('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
+const manDi=v=>{$('man').checked=v;$('manT').textContent=v?'ACCESO: i giocatori vedono «L\'applicazione è in aggiornamento» e non entrano. Ricordati di spegnerlo.':'Spento: il gioco è aperto a tutti. Accendilo mentre si lavora: chi sta giocando finisce la partita, i creatori entrano lo stesso. Quando lo spegni, a tutti esce «Ci sono novità».';$('man').closest('label').style.outline=v?'2px solid #ffb13c':'';};
+$('man').onchange=()=>{const v=$('man').checked;act(db.ref('config').update(v?{manut:true}:{manut:false,nov:firebase.database.ServerValue.TIMESTAMP}).catch(e=>{manDi(!v);$('manT').textContent='Non riuscito: incolla prima le regole nuove su Firebase.';throw e;}));};
 $('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();
 }
 </script></body></html>
