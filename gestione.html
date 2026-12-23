@@ -15,7 +15,7 @@ button:disabled{opacity:.5}:focus-visible{outline:3px solid #fff;outline-offset:
 .top{display:flex;gap:12px;align-items:center}.av{width:58px;height:58px;border-radius:50%;flex:none;border:2px solid #a68232;background:#3b56a8 center/cover;display:flex;align-items:center;justify-content:center;font:700 24px Georgia,serif}
 .nm{font-size:19px;font-weight:700;overflow-wrap:anywhere}.d{font-size:13px;color:#b9ad8d}.tag{margin-left:auto;font-size:12px;font-weight:700;border-radius:20px;padding:4px 10px;white-space:nowrap}
 .t-attesa{background:#ffe08a;color:#201400}.t-ok{background:#1f7a46}.t-no{background:#7d1f1f}
-.b{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.b button{flex:1 1 90px}.cod{font:700 18px ui-monospace,Menlo,monospace;color:#ffe08a;margin-top:6px;user-select:all;-webkit-user-select:all}.err{color:#ffb3a8;min-height:1.4em}.vuoto{text-align:center;color:#b9ad8d;padding:36px 10px}
+.k-c-rosso{background:#a3261d;border-color:#ff7a6b}.k-c-verde{background:#1f7a46;border-color:#3cc47a}.k-c-blu{background:#2456a8;border-color:#7fb0ff}.cre{display:inline-block;font-size:13px;font-weight:700;color:#241700;background:linear-gradient(#ffe08a,#c9973a);border-radius:8px;padding:2px 10px;margin-top:4px}.b{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.b button{flex:1 1 90px}.cod{font:700 18px ui-monospace,Menlo,monospace;color:#ffe08a;margin-top:6px;user-select:all;-webkit-user-select:all}.err{color:#ffb3a8;min-height:1.4em}.vuoto{text-align:center;color:#b9ad8d;padding:36px 10px}
 .sez{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}.sez button{position:relative;font-size:17px;min-height:52px}.sez .on{background:linear-gradient(#f0d078,#b98a2e);color:#241700;border-color:#ffe9a8}
 .due{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}.due .on{background:#ffe08a;color:#201400;border-color:#fff}
 .bad{display:inline-block;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#e02020;color:#fff;font:700 14px/24px system-ui,sans-serif;text-align:center;margin-left:8px}
@@ -58,14 +58,16 @@ function draw(){
 function card(k){
   const p=P[k],s=stato(k),c=el('article','p '+s);c.dataset.uid=k;const t=el('div','top'),a=el('div','av');if(okAv(p.av))a.style.backgroundImage=`url("${p.av}")`;else a.textContent=String(p.name||'?')[0].toUpperCase();
   const i=el('div');i.append(el('div','nm',p.name),el('div','d',(p.g==='f'?'Maga':'Mago')+' · '+(p.dev||'dispositivo sconosciuto')),el('div','d','Iscritto: '+quando(p.t)),el('div','d','Ultimo accesso: '+quando(p.last)));
+  if(CR[k])i.append(el('div','cre','Creatore del gioco, carta: '+(CRN[CR[k]]||'Mago Rosso')));
   if(p.from)i.append(el('div','d','Recuperato con il codice '+p.from+' (cambio telefono)'));
   const same=Object.keys(P).filter(x=>x!==k&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
   if(same.length)i.append(el('div','d','Attenzione: '+(same.some(x=>stato(x)==='no')?'c\'è un giocatore bloccato con lo stesso nome':'c\'è un altro giocatore con lo stesso nome')));
   if(codA===k&&p.rec)i.append(el('div','cod',p.rec.replace(/(.{4})(?=.)/g,'$1-')));
   t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
-  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
-  else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>act(db.ref('status/'+k).set('no')));if(p.rec)bt(codA===k?'Nascondi codice':'Codice','',()=>{codA=codA===k?null:k;draw();});bt('Elimina','del',()=>{arm=k;draw();});}
+  if(crA===k){b.append(el('div','d',CR[k]?'Quale carta limitata dai a '+p.name+'?':'Nomini '+p.name+' creatore del gioco. Quale carta limitata gli dai? Le altre se le sblocca con il codice o vincendo un torneo.'));Object.keys(CRN).forEach(c=>bt(CRN[c]+(CR[k]===c?' (adesso)':''),'k-c-'+c,()=>{crA=null;act(db.ref('creatori/'+k).set(c));}));if(CR[k])bt('Togli creatore','no',()=>{crA=null;act(db.ref('creatori/'+k).set(null));});bt('Annulla','',()=>{crA=null;draw();});}
+  else if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
+  else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};m['status/'+k]='no';if(CR[k])m['creatori/'+k]=null;act(db.ref().update(m));});if(s==='ok'&&!crErr){bt(CR[k]?'Creatore: cambia':'Nomina creatore',CR[k]?'':'go',()=>{crA=k;draw();});}if(p.rec)bt(codA===k?'Nascondi codice':'Codice','',()=>{codA=codA===k?null:k;draw();});bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
 /* ----- messaggi ----- */
@@ -113,7 +115,7 @@ let arr={};const pronti=()=>arr.msg&&arr.msgi&&arr.avvisi;
 const onM=(p,f)=>{delete arr[p];const r=db.ref(p),h=r.on('value',s=>{arr[p]=1;mErr=false;f(s.val());drawM();},()=>{mErr=true;drawM();});subs.push(()=>r.off('value',h));};
 async function chiama(tipo,o){if(!C.w)return false;try{const q=await fetch(C.w,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tipo,io:au.currentUser.uid,token:await au.currentUser.getIdToken(),...o})});return (await q.json()).ok===true;}catch(_){return false;}}
 /* elenco dei giocatori approvati, per vedere online e offline nel gioco: aggiungo chi manca e tolgo chi non c'è più */
-let EL=null,elF='';
+let EL=null,elF='',CR={},crErr=false,crA=null;const CRN={rosso:'Mago Rosso',verde:'Mago Verde',blu:'Mago Blu'};
 const mini=a=>new Promise(r=>{if(!okAv(a))return r(null);if(!/^data:/.test(a))return r(a);const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),m=Math.min(i.width,i.height);g.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);r(c.toDataURL('image/jpeg',.72));}catch(_){r(null);}};i.onerror=()=>r(null);i.src=a;});
 async function elenco(){
   if(!EL||!arr.msg||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
@@ -166,7 +168,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawM();})
 const arrG={};
 const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{arrG[p]=1;f(s.val());draw();drawM();elenco();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
 au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};M={};I={};V={};apri=null;const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
-  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};draw();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
 try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
 $('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
 $('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();
