@@ -572,7 +572,7 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 .tbl .mini .cnt{right:-4px;top:-6px;min-width:15px;height:15px;font-size:10px;line-height:15px}
 .tbl .meseat{left:50%;transform:translateX(-50%);bottom:0;flex-direction:row;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:22px}
 @media(max-width:480px){header{flex-wrap:nowrap!important}header>div:first-child{min-width:0;flex:1 1 0}#sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header>div:last-child{flex:none}}
-.mrb{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:12px 0 2px;padding:9px 12px;border-radius:14px;border:1px solid #e9c46a;background:linear-gradient(100deg,#3a1f12,#150f30 70%);color:#ffe9b0;text-align:left;box-shadow:0 0 14px rgba(255,170,60,.22)}.mrb .av{width:52px;height:52px;flex:none;background-size:cover;border-radius:50%;border:2px solid #e9c46a}.mrb b,.mrb small{display:block}.mrb b{font:700 17px Cinzel,Georgia,serif;color:#ffe08a}.mrb small{font-size:13px;color:#d8ccaa;margin-top:2px}
+.copy i{font-style:normal}
 .tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
 .tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
 .tbl .meseat span{font:600 11px system-ui;color:#ffe9a8;white-space:nowrap}
@@ -583,7 +583,7 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 /* schermi bassi (per esempio Safari con le barre visibili): tutto deve restare dentro, tasto Gioca compreso */
 @media(max-height:790px){.tcenter,.n4 .tcenter,.many5 .tcenter{flex-wrap:nowrap;max-width:none;align-items:stretch;gap:4px;top:auto!important;bottom:47px;transform:translateX(-50%)}.tcenter .zone,.n4 .tcenter .zone,.many5 .tcenter .zone{width:42px;padding:4px 0 2px;font-size:7px}.tcenter .back,.tcenter .dz,.tcenter .mini#discEl{width:24px!important;height:33px!important}.tcenter .zone b{font-size:11px;line-height:1.1}
 .tcenter #rulesCard,.tbl .tcenter #rulesCard{flex:none;flex-direction:column;width:42px!important;box-sizing:border-box;margin:0;padding:3px 2px!important;gap:3px}#rulesCard span{font-size:6.5px!important;line-height:1.15;text-align:center;letter-spacing:.02em}}
-@media(max-height:790px){.copy{display:none}.opps.tbl{min-height:232px}#hand{padding:10px 6px 4px;min-height:98px}}
+@media(max-height:790px){.copy{font-size:min(8.4px,2.05vw);line-height:1.1;letter-spacing:0;padding:1px 4px 0;white-space:nowrap}.copy br{display:none}.copy i::before{content:'· '}.opps.tbl{min-height:224px}#hand{padding:10px 6px 4px;min-height:98px}}
 @media(max-height:710px){.opps.tbl{min-height:204px}.slot{aspect-ratio:1/1.12}.slot small{padding-top:4px}.card{--cw:60px}#hand{padding:9px 5px 3px;min-height:88px}.lastbar{margin-bottom:3px!important;padding:3px 8px!important}.lastbar span{display:none}#center #status{min-height:28px!important;padding:3px 8px!important;font-size:12px!important}#play{padding:8px 16px}#abar{font-size:12px}.tbl .meseat{padding:1px 10px 1px 2px}.tbl .meseat .av{width:34px;height:34px}.tbl .tcenter .zone{font-size:7px}}
 @media(max-height:580px){.lastbar{display:none!important}}
 @media(max-height:610px){.opps.tbl{min-height:178px}.tcenter,.n4 .tcenter,.many5 .tcenter{bottom:40px}.tbl .meseat .av{width:28px;height:28px}#abar{min-height:0}#play{padding:6px 14px}.slot{aspect-ratio:1/.92}.card{--cw:52px}#hand{min-height:78px;padding:7px 5px 2px}}
@@ -757,7 +757,7 @@ function botPick(G,pi,lvl){
   return best;
 }
 /*ENGINE_END*/
-/* ===== Mr Processore: livello «Immenso» (solo uno contro uno) =====
+/* ===== Mr Processore (solo uno contro uno) =====
    Immagina migliaia di partite possibili a partire da ciò che può vedere davvero:
    la sua mano, i campi, gli scarti. La mano dell'avversario e il mazzo per lui sono coperti. */
 const MR=(()=>{
@@ -855,7 +855,7 @@ function knFx(G,pi,color,t){if(!G.kn)return;
 
 <script>
 /* ===== Suoni (sintetizzati, nessun file) ===== */
-const COPY={anno:'',autore:'Daniele Prada, Maicol Gabbani e Stefano Giansanti'};
+const COPY={anno:'',autore:'Daniele P., Stefano G. e Maicol G.'};
 const c0Ok=c=>!!(c&&c.createMediaStreamDestination);
 const SFX={
   ctx:null,on:true,
@@ -1183,7 +1183,6 @@ function myGender(){try{return LS.getItem('spells_gender')==='f'?'f':'m';}catch(
 var ui_botAv={};
 const MRN='Mr Processore',mrImg=()=>'img/mr.jpg';
 function mrGo(){delete ui_botAv[MRN];startGame(2,{names:[myName(),MRN],level:'immenso'});}
-const mrCard=t=>`<button class="mrb" data-mr="1" type="button"><span class="av ph" style="background-image:url('${mrImg()}')"></span><span><b>${t||'Sfida Mr Processore'}</b><small>Uno contro uno · livello Immenso</small></span></button>`;
 function loadBotAvatars(){
   if(!G)return;const my=gid;
   G.players.slice(1).forEach(p=>{
@@ -1284,7 +1283,7 @@ function syncHeader(){
   $('#bSnd').innerHTML=IC(ui.snd?'sound':'mute');
   $('#bFast').classList.toggle('on',ui.fast);
   $('#bExit').hidden=!(G&&!G.over);
-  $('#sub').textContent=G?`${LEVEL_INFO[G.level].label} · ${G.players.length} giocatori${G.teams?' · squadre':''}`:'';
+  $('#sub').textContent=G?(G.level==='immenso'?'A distanza':`${LEVEL_INFO[G.level].label} · ${G.players.length} giocatori${G.teams?' · squadre':''}`):'';
 }
 
 /* ===== Animazioni ===== */
@@ -1675,7 +1674,6 @@ function startMenu(){
   <p class="hint">${ui.teams?'Squadre da 2, solo con 4 o 6 giocatori: il compagno ti siede di fronte. Se uno dei due completa, vince la squadra. Con 2, 3 o 5 giocatori si gioca ognuno per sé.':'Ognuno per sé: vince il primo che completa.'}</p>
   <p>Quanti giocatori?</p>
   <div class="choices">${[2,3,4,5,6].map(n=>`<button data-n="${n}">${n} giocatori<small>${ui.teams&&n===4?'2 contro 2':ui.teams&&n===6?'2 contro 2 contro 2':n-1+' '+(n===2?'avversario':'avversari')}</small></button>`).join('')}</div>
-  ${mrCard()}
   ${loadSave()?`<button class="big" data-resume="1" style="margin-top:10px">${IC('play')}Riprendi la partita</button>`:''}
   ${loadTour()?`<button class="big" id="tResume" style="margin-top:10px">${IC('play')}Riprendi il torneo</button>`:''}
   <button class="big" id="tOpen" style="margin-top:10px">${IC('trophy')}Torneo</button>
@@ -2109,7 +2107,7 @@ function exitAsk(){
   o.innerHTML=`<div class="xp"><h2>Esci dallo scontro?</h2><p>${tg?'Il torneo resta salvato: potrai riprenderlo dal menu (questa sfida ricomincia da capo).':'La partita resta salvata: potrai riprenderla dal menu.'}</p><div class="choices"><button id="xSave">Esci e salva</button>${tg?'<button id="xAb">Abbandona il torneo</button>':'<button id="xNo2">Esci senza salvare</button>'}<button id="xBack" class="ghost">Continua a giocare</button></div></div>`;
   document.body.appendChild(o);SFX.modal();
 }
-Object.defineProperty(LEVEL_INFO,'immenso',{value:{label:'Immenso',desc:'Mr Processore: ragiona molte mosse avanti.'},enumerable:false});
+Object.defineProperty(LEVEL_INFO,'immenso',{value:{label:'A distanza',desc:''},enumerable:false});
 /* ===== Salvataggio e dati ===== */
 function svExport(){const o={};SVKEYS.forEach(k=>{try{const v=LS.getItem(k);if(v!=null)o[k]=v;}catch(_){}});return 'SPELLS1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));}
 function svImport(txt){
@@ -2144,7 +2142,7 @@ async function startGame(n,opts){
   G.teams=(!G.tourGame&&ui.teams&&(n===4||n===6))?G.players.map((_,i)=>i%(n/2)):null;
   ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;
   syncHeader();
-  say(`Partita iniziata (${LEVEL_INFO[G.level].label}, ${n} giocatori).`);
+  say(G.level==='immenso'?`Partita iniziata contro ${MRN}.`:`Partita iniziata (${LEVEL_INFO[G.level].label}, ${n} giocatori).`);
   if(G.teams)say('Squadre: '+[...new Set(G.teams)].map(t=>G.players.filter((_,i)=>G.teams[i]===t).map(p=>p.name).join(' + ')).join(' contro ')+'.');
   setStatus('Tira il dado per decidere chi inizia…');
   ui.dealHide=true;ui.dealt=null;
@@ -2559,7 +2557,7 @@ function readPrefs(){
   ['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(!introPlayed&&!gone){try{SFX.init();}catch(e){}}},{passive:true}));
 })();
 document.addEventListener('pointerdown',()=>{try{SFX.init();if(ui.snd!==false&&!SFX._played){SFX.musicStop();SFX.musicStart();}}catch(e){}},{passive:true});
-document.getElementById('copy').innerHTML='Gioco realizzato da '+COPY.autore+'<br>© Copyright Board Game – Spells'+(COPY.anno?' '+COPY.anno:'');
+document.getElementById('copy').innerHTML='Gioco realizzato da '+COPY.autore+'<br> <i>© Copyright Board Game – Spells'+(COPY.anno?' '+COPY.anno:'')+'</i>';
 </script>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>

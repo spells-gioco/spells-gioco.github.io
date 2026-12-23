@@ -72,7 +72,7 @@ profileScreen=function(e){
   if(!e)sv.insertAdjacentHTML('afterend',`<p class="hint" style="margin:14px 0 2px">Avevi già un giocatore su un altro telefono?</p><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" placeholder="Codice di recupero"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg"></p>`);
 };
 const _save=saveMenu;
-saveMenu=function(){_save();const p=document.querySelector('#modal .panel');if(p&&hasProfile())p.querySelector('h2').insertAdjacentHTML('afterend',`<p class="hint">Il tuo codice di recupero: serve per ritrovare il giocatore se cambi telefono. Conservalo e non darlo a nessuno.</p><div class="pbox"><b class="ncode sm">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>`);};
+saveMenu=function(){_save();const p=document.querySelector('#modal .panel');if(p&&LS.getItem('spells_reg'))p.querySelectorAll('.tm').forEach(x=>{if(/Dove si salva/.test(x.textContent))x.lastElementChild.textContent='telefono e database';});if(p&&hasProfile())p.querySelector('h2').insertAdjacentHTML('afterend',`<p class="hint">Il tuo codice di recupero: serve per ritrovare il giocatore se cambi telefono. Conservalo e non darlo a nessuno: solo chi gestisce Spells può vederlo, per aiutarti se lo perdi.</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>`);};
 function stTxt(){
   if(!conn||loaded<3)return N.err?'Non riesco a collegarmi. Controlla la linea.':'Collegamento in corso…';
   if(can())return 'Sfida un amico, ognuno dal suo telefono.';
@@ -112,15 +112,15 @@ const sig=u=>{let o='';for(let k=1;k<=2;k++){let h=2166136261^k*7919;for(const c
 let chNo={},chT=0,chW={};
 function chWatch(){Object.keys(chW).forEach(u=>{const o=hall.online[u];if(!o)delete chW[u];else if(!stOf(o)){delete chW[u];SFX.turn();toast(clean(o.name)+' adesso è libero: puoi sfidarlo!');}});}
 function plGrid(){ // le foto di chi è online
-  const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o).sort((a,b)=>stOf(a[1])-stOf(b[1])).slice(0,40);
-  return `<div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, livello Immenso"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>sempre online</small></button></div>${P.length?'':'<p class="hint">Adesso non c\'è nessun altro online. Mr Processore però c\'è sempre!</p>'}`;
+  const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o&&o.name!==MRN).sort((a,b)=>stOf(a[1])-stOf(b[1])).slice(0,40);
+  return `<div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>libero</small></button></div>`;
 }
 const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h}</div>`;document.body.appendChild(d);};
 const unsheet=()=>document.querySelectorAll('#ochi,#olist').forEach(x=>x.remove());
 function plList(){sheet('olist',`<h2>Giocatori online</h2><p>Tocca una foto per sfidare.</p><div id="olg">${plGrid()}</div><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);}
 function plAsk(u){ // ho toccato una foto
   const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>';
-  if(u==='mr')return sheet('ochi',`<span class="av ph" style="background-image:url('${mrImg()}')"></span><h2>Sfidi Mr Processore?</h2><p>Accetta subito, sempre. Livello Immenso.</p><button class="big" data-osf="mr" type="button">Sfida Mr Processore</button>${no}`);
+  if(u==='mr')return sheet('ochi',`<span class="av ph" style="background-image:url('${mrImg()}')"></span><h2>Sfidi Mr Processore?</h2><p>Gli arriva l'invito. Se accetta, si apre una stanza privata solo per voi due.</p><button class="big" data-osf="mr" type="button">Sfida Mr Processore</button>${no}`);
   const o=hall.online[u];if(!o)return toast('Questo giocatore non è più online.');const n=esc(o.name),b=stOf(o);
   if(b)return sheet('ochi',`${avH(o)}<h2>${n} è già impegnato</h2><p>${b===1?'Sta giocando un\'altra partita.':'Sta aspettando la risposta a un\'altra sfida.'}</p><button class="big" data-ow="${u}" type="button">Avvisami quando è libero</button>${no}`);
   sheet('ochi',`${avH(o)}<h2>Sfidi ${n}?</h2><p>Gli arriva l'invito. Se accetta, si apre una stanza privata solo per voi due.</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`);
@@ -140,8 +140,13 @@ function chSee(){ // qualcuno mi ha sfidato?
 }
 function chAns(c,si,why){chNo[c]=1;chHide();if(si){unsheet();document.querySelectorAll('#xconf').forEach(x=>x.remove());if(R0){const o=R0;if(o.guest){o.left=true;ref('rooms/'+o.c+'/pres/'+N.uid).set('via').catch(()=>{});}else if(o.host){o.left=true;stopRoom();ref('rooms/'+o.c).remove().catch(()=>{});}}return joinRoom(c);}setTimeout(chSee,300);
   const q=ref('rooms/'+c+'/knock/'+N.uid);q.set({name:why||'#no',t:TS}).catch(()=>{});}
+async function mrAsk(){ // Mr Processore è il robot di casa: gioca dal telefono di chi lo sfida
+  if(R0)leaveRoom();const my=++gid;
+  showModal(`<h2>Sfida inviata</h2><div class="ochw"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b></div><p class="hint nwait">Aspetto la sua risposta…</p><button class="big" id="oMenu" style="opacity:.85">Annulla la sfida</button>`);
+  await new Promise(r=>setTimeout(r,1800+Math.random()*1600));if(my!==gid)return;toast(MRN+' ha accettato la sfida!');mrGo();
+}
 async function challenge(u){
-  unsheet();if(u==='mr'){if(R0)leaveRoom();mrGo();toast('Mr Processore ha accettato la sfida!');return;}
+  unsheet();if(u==='mr'){return mrAsk();}
   if(hall.online[u]&&stOf(hall.online[u]))return plAsk(u);
   const o=hall.online[u];if(!o)return onlineMenu('Questo giocatore non è più online.');
   const w={u,name:clean(o.name)};if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u));
@@ -150,7 +155,7 @@ function chWait(r){const w=r.ch;
   showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
   clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},30000);}
 function chEnd(r,m){r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();onlineMenu(m);}
-const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
+const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li><b>Mr Processore</b> è il robot di Spells: è sempre online.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
 function onlineMenu(msg){
   const r=LS.getItem('spells_room');hallOn();
   showModal(`<h2>Gioca a distanza</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
@@ -457,7 +462,7 @@ const css=document.createElement('style');css.textContent=`
 #nblock{position:fixed;inset:0;z-index:200;background:#0b0716;display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px}
 #nblock .i{width:56px;height:56px;color:#ffe08a;margin:0}#nblock h2{color:#ffe08a;font-size:26px}
 .ncode{display:block;text-align:center;font:700 34px/1.3 Cinzel,Georgia,serif;letter-spacing:.06em;color:#ffe08a;background:#120c2a;border:2px dashed #a68232;border-radius:14px;padding:12px;margin:8px 0 14px;user-select:all;-webkit-user-select:all}
-.ncode.sm{flex:1;font-size:18px;margin:0;padding:8px}
+.ncode.corto{white-space:nowrap;letter-spacing:.02em;flex:1;font-size:18px;margin:0;padding:8px}
 .nwait{animation:pkglow2 1.2s ease-in-out infinite alternate;color:#ffe08a!important;font-size:16px!important}@keyframes pkglow2{to{opacity:.4}}
 .oroom{display:flex;align-items:center;gap:12px;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 12px;margin:8px 0}.oroom .av,.oons .av{width:46px;height:46px;flex:none;font-size:18px}.oroom>div:nth-child(2){flex:1;min-width:0}.oroom b{display:block;color:#ffe08a;font-size:17px;overflow:hidden;text-overflow:ellipsis}.oroom small{color:#cbbf9d}.ovuoto{text-align:center;padding:14px;border:1px dashed #6b5a2a;border-radius:14px}
 .oroom small .i{width:13px;height:13px;vertical-align:-2px}.okn{border-color:#ffe08a;box-shadow:0 0 16px rgba(255,214,110,.35);flex-wrap:wrap}.okn .cdb.si{background:#1f7a46;border-color:#3cc47a}

@@ -15,7 +15,7 @@ button:disabled{opacity:.5}:focus-visible{outline:3px solid #fff;outline-offset:
 .top{display:flex;gap:12px;align-items:center}.av{width:58px;height:58px;border-radius:50%;flex:none;border:2px solid #a68232;background:#3b56a8 center/cover;display:flex;align-items:center;justify-content:center;font:700 24px Georgia,serif}
 .nm{font-size:19px;font-weight:700;overflow-wrap:anywhere}.d{font-size:13px;color:#b9ad8d}.tag{margin-left:auto;font-size:12px;font-weight:700;border-radius:20px;padding:4px 10px;white-space:nowrap}
 .t-attesa{background:#ffe08a;color:#201400}.t-ok{background:#1f7a46}.t-no{background:#7d1f1f}
-.b{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.b button{flex:1 1 90px}.err{color:#ffb3a8;min-height:1.4em}.vuoto{text-align:center;color:#b9ad8d;padding:36px 10px}
+.b{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.b button{flex:1 1 90px}.cod{font:700 18px ui-monospace,Menlo,monospace;color:#ffe08a;margin-top:6px;user-select:all;-webkit-user-select:all}.err{color:#ffb3a8;min-height:1.4em}.vuoto{text-align:center;color:#b9ad8d;padding:36px 10px}
 [hidden]{display:none!important}
 </style></head><body><div class="w">
 <h1>Gestione Spells</h1><p class="sub" id="chi">Solo per chi gestisce il gioco</p>
@@ -30,7 +30,7 @@ const $=i=>document.getElementById(i),C=window.SPELLS_FB;
 if(!C||!C.apiKey){$('chi').textContent='Manca il collegamento a Firebase (file config.js).';}else{
 firebase.initializeApp(C,'gestione');const app=firebase.app('gestione'),au=app.auth(),db=app.database();
 if(C.emu){au.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});db.useEmulator('127.0.0.1',9000);}
-let P={},S={},auto=false,tab='attesa',subs=[],arm=null;
+let P={},S={},auto=false,tab='attesa',subs=[],arm=null,codA=null;
 const stato=u=>S[u]==='ok'||S[u]==='no'?S[u]:auto?'ok':'attesa',NOME={attesa:'In attesa',ok:'Approvato',no:'Bloccato'};
 const okAv=a=>typeof a==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(a)||/^https:\/\/image\.pollinations\.ai\/[A-Za-z0-9%.,_~()!*?=&\/-]+$/.test(a));
 const quando=t=>t?new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
@@ -50,10 +50,11 @@ function card(k){
   if(p.from)i.append(el('div','d','Recuperato con il codice '+p.from+' (cambio telefono)'));
   const same=Object.keys(P).filter(x=>x!==k&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
   if(same.length)i.append(el('div','d','Attenzione: '+(same.some(x=>stato(x)==='no')?'c\'è un giocatore bloccato con lo stesso nome':'c\'è un altro giocatore con lo stesso nome')));
+  if(codA===k&&p.rec)i.append(el('div','cod',p.rec.replace(/(.{4})(?=.)/g,'$1-')));
   t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
   if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
-  else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>act(db.ref('status/'+k).set('no')));bt('Elimina','del',()=>{arm=k;draw();});}
+  else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>act(db.ref('status/'+k).set('no')));if(p.rec)bt(codA===k?'Nascondi codice':'Codice','',()=>{codA=codA===k?null:k;draw();});bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
 const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{f(s.val());draw();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
