@@ -108,7 +108,7 @@ h1 img{height:30px;width:auto;display:block;filter:drop-shadow(0 1px 2px #000)}
 .backs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lastbar{overflow:hidden}
 #status{overflow:hidden;line-height:1.25}
-.copy{flex:none;text-align:center;font:10px/1.3 Inter,system-ui,sans-serif;color:rgba(201,185,142,.6);letter-spacing:.04em;padding:2px 6px 0}
+.copy{flex:none;text-align:center;font:600 11px/1.3 Inter,system-ui,sans-serif;color:#e9cf8f;padding:3px 6px 0;white-space:nowrap}.copy .cs{font-size:min(10.5px,2.75vw);line-height:1.2}
 
 .tmagic{position:absolute;left:3px;right:3px;top:3%;bottom:11%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0;overflow:hidden}
 .tmagic svg{height:92%;width:auto;filter:drop-shadow(0 0 6px rgba(233,196,106,.55));opacity:.9}
@@ -487,9 +487,9 @@ border:2px solid transparent;background:var(--img) center/cover no-repeat paddin
 #rview{position:fixed;inset:0;z-index:45;background:rgba(4,2,12,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:10px;box-sizing:border-box}
 #rview img{width:100%;max-width:640px;border-radius:12px;border:2px solid #b98a2a;box-shadow:0 0 30px rgba(233,196,106,.35),0 10px 30px #000}
 #rview .rtap{padding:12px 26px;border-radius:12px;border:1px solid #b98a2a;background:linear-gradient(#7a5f22,#4d3a12);color:#ffe9a8;font:700 15px Cinzel,Georgia,serif;letter-spacing:.12em;text-transform:uppercase}
-body.ltd .c-rosso{--img:url(img/sp_rosso.jpg)}
-body.ltd .c-verde{--img:url(img/sp_verde.jpg)}
-body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
+body.ltd .c-rosso,.cre .c-rosso,.cre.c-rosso{--img:url(img/sp_rosso.jpg)}
+body.ltd .c-verde,.cre .c-verde,.cre.c-verde{--img:url(img/sp_verde.jpg)}
+body.ltd .c-blu,.cre .c-blu,.cre.c-blu{--img:url(img/sp_blu.jpg)}
 .card .cn,.card .ce{display:none}
 .card .gm{position:absolute;left:50%;bottom:4%;width:26%;transform:translateX(-50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.8)) drop-shadow(0 0 6px var(--m));pointer-events:none}
 .card::before{content:"";position:absolute;inset:3px;border:1px solid rgba(255,230,160,.55);border-radius:5px;pointer-events:none;box-shadow:inset 0 0 8px rgba(0,0,0,.35)}
@@ -572,7 +572,8 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 .tbl .mini .cnt{right:-4px;top:-6px;min-width:15px;height:15px;font-size:10px;line-height:15px}
 .tbl .meseat{left:50%;transform:translateX(-50%);bottom:0;flex-direction:row;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:22px}
 @media(max-width:480px){header{flex-wrap:nowrap!important}header>div:first-child{min-width:0;flex:1 1 0}#sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header>div:last-child{flex:none}}
-.copy i{font-style:normal}
+.copy .cs{display:none}
+.cpm{margin:18px 0 2px;padding-top:12px;border-top:1px solid rgba(233,196,106,.35);text-align:center;font:13px/1.5 Inter,system-ui,sans-serif;color:#e9cf8f}
 .tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
 .tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
 .tbl .meseat span{font:600 11px system-ui;color:#ffe9a8;white-space:nowrap}
@@ -581,9 +582,9 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 .turnbanner{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:10px 22px;border-radius:14px;background:linear-gradient(#7a5f22,#3d2c0b);border:2px solid #ffd166;color:#fff3c2;font:800 18px Cinzel,Georgia,serif;letter-spacing:.1em;text-shadow:0 2px 3px #000;box-shadow:0 0 30px rgba(255,209,102,.7),0 8px 20px #000;white-space:nowrap;pointer-events:none}
 .tbl .meseat b,.tbl .meseat.turn b{color:#fff!important;text-shadow:0 1px 2px #000}
 /* schermi bassi (per esempio Safari con le barre visibili): tutto deve restare dentro, tasto Gioca compreso */
-@media(max-height:790px){.tcenter,.n4 .tcenter,.many5 .tcenter{flex-wrap:nowrap;max-width:none;align-items:stretch;gap:4px;top:auto!important;bottom:47px;transform:translateX(-50%)}.tcenter .zone,.n4 .tcenter .zone,.many5 .tcenter .zone{width:42px;padding:4px 0 2px;font-size:7px}.tcenter .back,.tcenter .dz,.tcenter .mini#discEl{width:24px!important;height:33px!important}.tcenter .zone b{font-size:11px;line-height:1.1}
+@media(max-height:850px){.tcenter,.n4 .tcenter,.many5 .tcenter{flex-wrap:nowrap;max-width:none;align-items:stretch;gap:4px;top:auto!important;bottom:47px;transform:translateX(-50%)}.tcenter .zone,.n4 .tcenter .zone,.many5 .tcenter .zone{width:42px;padding:4px 0 2px;font-size:7px}.tcenter .back,.tcenter .dz,.tcenter .mini#discEl{width:24px!important;height:33px!important}.tcenter .zone b{font-size:11px;line-height:1.1}
 .tcenter #rulesCard,.tbl .tcenter #rulesCard{flex:none;flex-direction:column;width:42px!important;box-sizing:border-box;margin:0;padding:3px 2px!important;gap:3px}#rulesCard span{font-size:6.5px!important;line-height:1.15;text-align:center;letter-spacing:.02em}}
-@media(max-height:790px){.copy{font-size:min(8.4px,2.05vw);line-height:1.1;letter-spacing:0;padding:1px 4px 0;white-space:nowrap}.copy br{display:none}.copy i::before{content:'· '}.opps.tbl{min-height:224px}#hand{padding:10px 6px 4px;min-height:98px}}
+@media(max-height:850px){.copy{padding:0 4px}.copy .cl{display:none}.copy .cs{display:block!important}.opps.tbl{min-height:224px}#hand{padding:10px 6px 4px;min-height:98px}}
 @media(max-height:710px){.opps.tbl{min-height:204px}.slot{aspect-ratio:1/1.12}.slot small{padding-top:4px}.card{--cw:60px}#hand{padding:9px 5px 3px;min-height:88px}.lastbar{margin-bottom:3px!important;padding:3px 8px!important}.lastbar span{display:none}#center #status{min-height:28px!important;padding:3px 8px!important;font-size:12px!important}#play{padding:8px 16px}#abar{font-size:12px}.tbl .meseat{padding:1px 10px 1px 2px}.tbl .meseat .av{width:34px;height:34px}.tbl .tcenter .zone{font-size:7px}}
 @media(max-height:580px){.lastbar{display:none!important}}
 @media(max-height:610px){.opps.tbl{min-height:178px}.tcenter,.n4 .tcenter,.many5 .tcenter{bottom:40px}.tbl .meseat .av{width:28px;height:28px}#abar{min-height:0}#play{padding:6px 14px}.slot{aspect-ratio:1/.92}.card{--cw:52px}#hand{min-height:78px;padding:7px 5px 2px}}
@@ -856,6 +857,7 @@ function knFx(G,pi,color,t){if(!G.kn)return;
 <script>
 /* ===== Suoni (sintetizzati, nessun file) ===== */
 const COPY={anno:'',autore:'Daniele P., Stefano G. e Maicol G.'};
+COPY.lungo='Gioco realizzato da '+COPY.autore+'<br>© Copyright Board Game – Spells';
 const c0Ok=c=>!!(c&&c.createMediaStreamDestination);
 const SFX={
   ctx:null,on:true,
@@ -1212,10 +1214,13 @@ function R(el){const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.w
 function cardInner(color){return '';}
 function cardHTML(color,idx,extra=''){return `<div class="card c-${color} ${extra}" data-i="${idx}" role="button" aria-label="Mago ${INFO[color].name}">${cardInner(color)}</div>`;}
 function stackHL(p,c){return ui.mode==='field'&&G.players[p].field[c]>0;}
+// Mr Processore gioca con le carte dei creatori
+const cre=p=>G&&G.level==='immenso'&&p===1?'cre':'';
+const fxCre=p=>$('#fx').classList.toggle('cre',!!cre(p));
 function miniHTML(p,c){
   const n=G.players[p].field[c];
   const hid=ui.hideStack&&ui.hideStack.p===p&&ui.hideStack.c===c;
-  return `<div class="mini c-${c} ${n?'':'empty'} ${n>1?'stk':''} ${stackHL(p,c)?'hl':''} ${hid?'hide':''} ${ui.last&&ui.last.pi===p&&ui.last.color===c&&n?'lastp':''}" data-p="${p}" data-c="${c}">${n?'':`<img class="gmE" src="img/gem_${c}.png" alt="" draggable="false">`}${n?`<i class="cnt">${n}</i>`:''}</div>`;
+  return `<div class="mini ${cre(p)} c-${c} ${n?'':'empty'} ${n>1?'stk':''} ${stackHL(p,c)?'hl':''} ${hid?'hide':''} ${ui.last&&ui.last.pi===p&&ui.last.color===c&&n?'lastp':''}" data-p="${p}" data-c="${c}">${n?'':`<img class="gmE" src="img/gem_${c}.png" alt="" draggable="false">`}${n?`<i class="cnt">${n}</i>`:''}</div>`;
 }
 function render(){
   if(!G||ui.menu)return;
@@ -1244,7 +1249,7 @@ function render(){
   <div class="rqz" id="rulesCard" role="button"><img src="img/regole.jpg" alt="" draggable="false"><span>Regole rapide</span></div></div>
   ${seats}
   <div class="seat meseat ${meAct?'turn':'idle'}" data-me="1">${meAvHTML(true)}<b>${G.players[0].name}${tdot(0)}</b><span>${meAct?(ui.mode==='play'?'tocca a te':''):''}</span></div>`;
-  $('#center').innerHTML=(ui.last?`<div class="lastbar c-${ui.last.color}"><div class="lcard"></div><div class="ltx"><small>${G.players[ui.last.pi].name} ha giocato</small><b>Mago ${INFO[ui.last.color].name}</b><span>${INFO[ui.last.color].desc}</span></div></div>`:'')+`<div id="status" class="${G.turn===0&&!G.over?'you':''}">${ui.status}</div>`;
+  $('#center').innerHTML=(ui.last?`<div class="lastbar ${cre(ui.last.pi)} c-${ui.last.color}"><div class="lcard"></div><div class="ltx"><small>${G.players[ui.last.pi].name} ha giocato</small><b>Mago ${INFO[ui.last.color].name}</b><span>${INFO[ui.last.color].desc}</span></div></div>`:'')+`<div id="status" class="${G.turn===0&&!G.over?'you':''}">${ui.status}</div>`;
   $('#log').className=ui.logOpen?'open':'';
   $('#log').innerHTML=G.log.slice().reverse().map(l=>`<div>${l}</div>`).join('');
   $('#myfield').innerHTML=`<div class="fieldrow">${COLORS.map(c=>{
@@ -1403,6 +1408,7 @@ function areaCenter(p){
 }
 
 async function dealAnim(my){
+  fxCre(0);
   const n=G.players.length;
   ui.dealHide=true;ui.dealt=Array(n).fill(0);render();
   if(REDUCED){ui.dealHide=false;render();return;}
@@ -1427,6 +1433,7 @@ async function dealAnim(my){
   ui.dealHide=false;render();
 }
 async function fxDraw(pi,c){
+  fxCre(0);
   if(REDUCED)return;
   const from=R($('#deckEl'));
   let to;
@@ -1450,6 +1457,7 @@ function castParticles(color,x,y){
 }
 /* 1) la carta selezionata si ingrandisce, poi scende sul tavolo rimpicciolendosi piano piano */
 async function castPlay(pi,color,from){
+  fxCre(pi);
   const slot=elStack(pi,color);
   if(REDUCED||!slot)return;
   const fl=fxl(),W=150,cx=innerWidth/2,cy=Math.min(innerHeight*.4,330);
@@ -1477,6 +1485,7 @@ async function castPlay(pi,color,from){
 }
 /* 2) la carta è sul tavolo: si attiva l'abilità */
 async function castAbility(pi,color){
+  fxCre(pi);
   const slot=elStack(pi,color);
   if(REDUCED||!slot)return;
   const fl=fxl(),P=G.players[pi],r=R(slot);
@@ -1515,6 +1524,7 @@ async function landCard(pi,color,from){
   SFX.slap();
 }
 async function fxEffect(pi,color,t){
+  fxCre(t&&t.p!=null?t.p:0);
   if(REDUCED)return;
   const src=elStack(pi,color),sr=src?R(src):null,cols=PC[color];
   if(color==='rosso'&&t){
@@ -1678,13 +1688,13 @@ function startMenu(){
   ${loadTour()?`<button class="big" id="tResume" style="margin-top:10px">${IC('play')}Riprendi il torneo</button>`:''}
   <button class="big" id="tOpen" style="margin-top:10px">${IC('trophy')}Torneo</button>
   <button class="big" id="svOpen" style="margin-top:8px">${IC('save')}Salvataggio e dati</button>
-`);
+  <div class="cpm">${COPY.lungo}</div>`);
 }
 function openField(pi){
   if($('#fview')||!G)return;
   const p=G.players[pi],tot=COLORS.reduce((a,c)=>a+(p.field[c]?1:0),0);
   const d=document.createElement('div');d.id='fview';
-  d.innerHTML=`<div class="fvp"><h3>Campo di ${p.name}</h3><p>${tot} colori su 5 &middot; ${p.hand.length} carte in mano</p><div class="fvrow">${COLORS.map(c=>{const n=p.field[c];return `<div class="fvc"><div class="mini c-${c} ${n?'':'empty'}">${n?'':`<img class="gmE" src="img/gem_${c}.png" alt="" draggable="false">`}${n>1?`<i class="cnt">${n}</i>`:''}</div><small>${INFO[c].name}</small></div>`;}).join('')}</div><div class="rtap">Tocca per chiudere</div></div>`;
+  d.innerHTML=`<div class="fvp"><h3>Campo di ${p.name}</h3><p>${tot} colori su 5 &middot; ${p.hand.length} carte in mano</p><div class="fvrow">${COLORS.map(c=>{const n=p.field[c];return `<div class="fvc"><div class="mini ${cre(pi)} c-${c} ${n?'':'empty'}">${n?'':`<img class="gmE" src="img/gem_${c}.png" alt="" draggable="false">`}${n>1?`<i class="cnt">${n}</i>`:''}</div><small>${INFO[c].name}</small></div>`;}).join('')}</div><div class="rtap">Tocca per chiudere</div></div>`;
   document.body.appendChild(d);
 }
 /* scelta del mago bersaglio, in grande */
@@ -1700,7 +1710,7 @@ function openPick(pi,sel){
   d.innerHTML=`<div class="fkp"><h3>${red?'Scegli il mago da distruggere':'Scegli il mago da far tornare in mano'}</h3>
   <div class="fktabs">${who.map(i=>`<button data-fkp="${i}" class="${i===pi?'on':''}">${pickAv(i)}<span>${i===0?'Tu':G.players[i].name}</span></button>`).join('')}</div>
   <p>${pi===0?'Attenzione: questo è il tuo campo':'Campo di <b>'+G.players[pi].name+'</b>'}</p>
-  <div class="fkcards">${cols.map((c,k)=>{const n=G.players[pi].field[c];return `<button data-fkc="${c}" class="fkc ${sel===c?'on':''}" style="--k:${k}"><div class="mini c-${c}">${n>1?`<i class="cnt">${n}</i>`:''}</div><small>${INFO[c].name}</small></button>`;}).join('')}</div>
+  <div class="fkcards">${cols.map((c,k)=>{const n=G.players[pi].field[c];return `<button data-fkc="${c}" class="fkc ${sel===c?'on':''}" style="--k:${k}"><div class="mini ${cre(pi)} c-${c}">${n>1?`<i class="cnt">${n}</i>`:''}</div><small>${INFO[c].name}</small></button>`;}).join('')}</div>
   <button class="big" id="fkOk" ${sel?'':'disabled'}>${sel?(red?'Distruggi il ':'Fai tornare in mano il ')+INFO[sel].name:'Tocca una carta'}</button>
   <button id="fkMin" type="button">Guarda il tavolo</button></div>`;
 }
@@ -2557,7 +2567,7 @@ function readPrefs(){
   ['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(!introPlayed&&!gone){try{SFX.init();}catch(e){}}},{passive:true}));
 })();
 document.addEventListener('pointerdown',()=>{try{SFX.init();if(ui.snd!==false&&!SFX._played){SFX.musicStop();SFX.musicStart();}}catch(e){}},{passive:true});
-document.getElementById('copy').innerHTML='Gioco realizzato da '+COPY.autore+'<br> <i>© Copyright Board Game – Spells'+(COPY.anno?' '+COPY.anno:'')+'</i>';
+document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span><span class="cs">© Spells Board Game · Daniele P., Stefano G., Maicol G.</span>`;
 </script>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>

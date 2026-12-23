@@ -62,7 +62,8 @@ const _menu=startMenu;
 startMenu=function(){
   knockStop();stopRoom();_menu();
   const pc=document.querySelector('#modal .pcard');
-  if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca a distanza</button><p class="hint" id="oSt"></p>`);
+  if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca a distanza</button><p class="hint" id="oSt"></p>
+  <div class="oinv"><b>Invita un amico a giocare</b><span>Mandagli il link: crea il suo giocatore e vi sfidate.</span><div class="pbtns"><button id="oShare" type="button">${IC('chat')}Invita</button><button id="oLink" type="button">${IC('clip')}Copia il link</button></div></div>`);
   sync();paint();
 };
 const _prof=profileScreen;
@@ -169,6 +170,9 @@ function onlineMenu(msg){
 function ask(c){showModal(`<h2>${LS.getItem('spells_room')===c?'Rientri in partita?':'Sei stato sfidato!'}</h2><p>Un amico ti aspetta nella sua stanza.</p><button class="big" id="oAskGo" data-c="${c}">Entra nella partita</button><button class="big" id="oMenu" style="margin-top:8px;opacity:.85">Non ora</button>`);}
 const W=['DRAGO','MAGO','LUNA','FUOCO','GRIFO','TORRE','CORVO','SPADA','RUNA','LUPO','STELLA','CRISTALLO','FENICE','GOLEM','OMBRA','TUONO','PIUMA','GEMMA','ELFO','NEBBIA'];
 const link=c=>location.origin+location.pathname+'?p='+c;
+const SITE=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const passa=()=>`Vieni a giocare a Spells, il gioco di carte dei maghi! Apri il link, crea il tuo giocatore e sfidami: ${SITE()}`;
+async function share(){if(navigator.share){try{await navigator.share({title:'Spells',text:'Vieni a giocare a Spells, il gioco di carte dei maghi! Crea il tuo giocatore e sfidami.',url:SITE()});return;}catch(e){if(e&&e.name==='AbortError')return;}}window.open('https://wa.me/?text='+encodeURIComponent(passa()),'_blank');}
 const invite=c=>`Ti sfido a Spells! Apri questo link per entrare nella mia stanza: ${link(c)}`;
 function waitScreen(r){
   showModal(`<h2>La tua stanza</h2><p class="hint nwait" id="oW"></p><div id="oKn" aria-live="polite"></div>
@@ -446,7 +450,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('[data-ox]',e=>e.closest('.osheet').remove())||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('[data-ox]',e=>e.closest('.osheet').remove())||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -457,6 +461,7 @@ const css=document.createElement('style');css.textContent=`
 .osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div{max-height:84vh;overflow-y:auto}
 .ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}
+.oinv{background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;margin:12px 0 16px}.oinv b{display:block;color:#ffe08a;font-size:16px}.oinv span{display:block;font-size:13px;color:#d8ccaa;margin:2px 0 10px}.oinv .pbtns{margin:0}
 .ochw{text-align:center;margin:10px 0}.ochw b{color:#ffe08a;font-size:18px}
 #netbar{position:fixed;left:0;right:0;top:0;z-index:60;background:#8a2f1c;color:#fff;text-align:center;padding:8px 12px;font-size:14px}
 #nblock{position:fixed;inset:0;z-index:200;background:#0b0716;display:flex;align-items:center;justify-content:center;text-align:center;color:#f1e3b8;padding:24px}
