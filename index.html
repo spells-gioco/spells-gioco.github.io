@@ -571,6 +571,7 @@ body.ltd .c-blu{--img:url(img/sp_blu.jpg)}
 .tbl .mini{width:var(--mw);height:calc(var(--mw)*1.35);border-radius:5px}
 .tbl .mini .cnt{right:-4px;top:-6px;min-width:15px;height:15px;font-size:10px;line-height:15px}
 .tbl .meseat{left:50%;transform:translateX(-50%);bottom:0;flex-direction:row;align-items:center;gap:8px;padding:3px 12px 3px 4px;border-radius:22px}
+.mrb{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:12px 0 2px;padding:9px 12px;border-radius:14px;border:1px solid #e9c46a;background:linear-gradient(100deg,#3a1f12,#150f30 70%);color:#ffe9b0;text-align:left;box-shadow:0 0 14px rgba(255,170,60,.22)}.mrb .av{width:52px;height:52px;flex:none;background-size:cover;border-radius:50%;border:2px solid #e9c46a}.mrb b,.mrb small{display:block}.mrb b{font:700 17px Cinzel,Georgia,serif;color:#ffe08a}.mrb small{font-size:13px;color:#d8ccaa;margin-top:2px}
 .tbl .meseat{width:max-content;max-width:96%;box-sizing:border-box}
 .tbl .meseat b{font:700 13px Cinzel,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
 .tbl .meseat span{font:600 11px system-ui;color:#ffe9a8;white-space:nowrap}
@@ -748,6 +749,100 @@ function botPick(G,pi,lvl){
   return best;
 }
 /*ENGINE_END*/
+/* ===== Mr Processore: livello «Immenso» (solo uno contro uno) =====
+   Immagina migliaia di partite possibili a partire da ciò che può vedere davvero:
+   la sua mano, i campi, gli scarti. La mano dell'avversario e il mazzo per lui sono coperti. */
+const MR=(()=>{
+  const R=()=>Math.random();
+  const wins=f=>(f[0]&&f[1]&&f[2]&&f[3]&&f[4])||f[0]>4||f[1]>4||f[2]>4||f[3]>4||f[4]>4;
+  const wc=(h,f)=>{ // carta che fa vincere subito, oppure -1
+    let z=-1,k=0;for(let c=0;c<5;c++){if(!f[c]){k++;z=c;}else if(f[c]===4&&h[c])return c;}
+    return k===1&&h[z]?z:-1;};
+  const sum=a=>a[0]+a[1]+a[2]+a[3]+a[4];
+  const pick=a=>{let r=R()*sum(a);for(let c=0;c<5;c++){r-=a[c];if(r<0&&a[c])return c;}for(let c=4;c>=0;c--)if(a[c])return c;return -1;};
+  const val=f=>{let d=0,m=0;for(let c=0;c<5;c++){if(f[c])d++;if(f[c]>m)m=f[c];}return Math.max(d,m)+.1*d+.1*m;};
+  function draw(s,h){if(!sum(s.D)){const t=s.D;s.D=s.X;s.X=t;}const c=pick(s.D);if(c>=0){s.D[c]--;h[c]++;}return c;}
+  // azione = colore*16 + bersaglio (0-4 campo avversario, 5-9 campo mio, 10 mano avversaria, 11 mano mia, 15 nessuno)
+  function acts(s,p,out){
+    out.length=0;const h=s.H[p],f=s.F[p],o=s.F[1-p],oh=sum(s.H[1-p]),oe=!sum(o),w=wc(h,f);
+    if(w>=0){out.push(w*16+15);return out;}
+    for(let c=0;c<5;c++){if(!h[c])continue;
+      if(c===0||c===4){let k=0;for(let t=0;t<5;t++)if(o[t]){out.push(c*16+t);k++;}
+        if(c===4||oe)for(let t=0;t<5;t++)if(f[t]||t===c)out.push(c*16+5+t);}
+      else if(c===1)out.push(16+(oh?10:sum(h)>1?11:15));
+      else if(c===3)out.push(48+(oh?10:15));
+      else out.push(32+15);}
+    return out;}
+  function apply(s,p,a){ // true se vince
+    const c=a>>4,t=a&15,h=s.H[p],f=s.F[p];h[c]--;f[c]++;if(wins(f))return true;
+    if(c===0){if(t<5){s.F[1-p][t]--;s.X[t]++;}else if(t<10){f[t-5]--;s.X[t-5]++;}}
+    else if(c===4){if(t<5){s.F[1-p][t]--;s.H[1-p][t]++;}else if(t<10){f[t-5]--;h[t-5]++;}}
+    else if(c===2)draw(s,h);
+    else if(t===10||t===11){const v=t===10?s.H[1-p]:h,x=pick(v);if(x>=0){v[x]--;if(c===1)s.X[x]++;else h[x]++;}}
+    return false;}
+  const buf=[];
+  function quick(s,p){ // giocata veloce ma sensata per le partite immaginate
+    const l=acts(s,p,buf);if(l.length<2)return l.length?l[0]:-1;
+    const f=s.F[p],o=s.F[1-p],vf=val(f),vo=val(o),h=s.H[p];let b=-1e9,ba=l[0];
+    for(let i=0;i<l.length;i++){const a=l[i],c=a>>4,t=a&15;f[c]++;let v=(val(f)-vf)*10;
+      if(t<5){o[t]--;const d=vo-val(o);o[t]++;v+=d*(c?4:7)+(vo>=4&&d>=.5?(c?14:24):0);}
+      else if(t<10){f[t-5]--;const d=vf-val(f);f[t-5]++;v+=c?-3-d*2+(vo>=3&&t===5?3:0):-20;}
+      else if(t===10)v+=c===1?4.5:5.5;else if(t===11)v-=6;else if(c===2)v+=3;
+      f[c]--;if(c===0&&h[0]<2)v-=vo>=3?0:2;
+      v+=R()*3;if(v>b){b=v;ba=a;}}
+    return ba;}
+  const cp=a=>[a[0],a[1],a[2],a[3],a[4]];
+  function deal(v){ // una delle situazioni possibili, coerente con ciò che si vede
+    const U=cp(v.U),o=cp(v.K);let n=v.on-sum(o);for(let c=0;c<5;c++)U[c]=Math.max(0,U[c]-o[c]);
+    while(n-->0){const c=pick(U);if(c<0)break;U[c]--;o[c]++;}
+    return {H:[o,cp(v.H)],F:[cp(v.F0),cp(v.F1)],D:U,X:cp(v.X)};}
+  function view(G,pi){
+    const o=1-pi,ar=x=>COLORS.map(c=>x[c]||0),cnt=l=>COLORS.map(c=>l.filter(x=>x===c).length);
+    const H=cnt(G.players[pi].hand),F1=ar(G.players[pi].field),F0=ar(G.players[o].field),X=cnt(G.discard);
+    const K=G.kn?ar(G.kn[o]):[0,0,0,0,0],on=G.players[o].hand.length;
+    const U=[0,1,2,3,4].map(c=>10-H[c]-F1[c]-F0[c]-X[c]);
+    for(let c=0;c<5;c++)K[c]=Math.min(K[c],U[c]);while(sum(K)>on)K[pick(K)]--;
+    return {H,F0,F1,X,U,K,on};}
+  const node=()=>({n:0,w:0,av:0,ch:null});
+  function iter(root,v){
+    const s=deal(v),path=[root];let nd=root,p=1,first=true,res=-1,ply=0;
+    for(;;){
+      if(!first){draw(s,s.H[p]);}first=false;
+      if(!sum(s.H[p])){p=1-p;if(++ply>70)break;continue;}
+      const l=acts(s,p,[]);
+      if(!nd.ch)nd.ch=new Map();
+      let best=null,bs=-1,un=[];
+      for(const a of l){const k=nd.ch.get(a);if(!k)un.push(a);}
+      let a;
+      if(un.length){a=un[Math.floor(R()*un.length)];best=node();nd.ch.set(a,best);}
+      else for(const x of l){const k=nd.ch.get(x),q=k.w/k.n,e=(p===1?q:1-q)+C*Math.sqrt(Math.log(k.av+1)/k.n);if(e>bs){bs=e;best=k;a=x;}}
+      for(const x of l){const k=nd.ch.get(x);if(k)k.av++;}
+      path.push(best);nd=best;ply++;
+      if(apply(s,p,a)){res=p;break;}
+      p=1-p;if(un.length||ply>70)break;
+    }
+    while(res<0&&ply++<90){draw(s,s.H[p]);const a=quick(s,p);if(a>=0&&apply(s,p,a)){res=p;break;}p=1-p;}
+    const r=res<0?.5:res;for(const k of path){k.n++;k.w+=r;}
+  }
+  let C=.3;
+  const dec=(G,pi,a)=>{const c=COLORS[a>>4],t=a&15,o=1-pi;return {color:c,score:0,target:t<5?{p:o,c:COLORS[t]}:t<10?{p:pi,c:COLORS[t-5]}:t===10?o:t===11?pi:null};};
+  function top(root){let b=null,a=0;for(const [k,x] of root.ch)if(!b||x.n>b.n){b=x;a=k;}return [a,b];}
+  // a piccoli passi, così le animazioni restano fluide
+  async function think(G,pi,ms){
+    const v=view(G,pi),l=acts(deal(v),1,[]);if(l.length===1)return dec(G,pi,l[0]);
+    const root=node(),end=performance.now()+ms;
+    while(performance.now()<end&&root.n<60000){const q=performance.now()+9;while(performance.now()<q)for(let i=0;i<8;i++)iter(root,v);await new Promise(r=>setTimeout(r,4));}
+    return dec(G,pi,top(root)[0]);}
+  function sync(G,pi,n){const v=view(G,pi),l=acts(deal(v),1,[]);if(l.length===1)return dec(G,pi,l[0]);const root=node();for(let i=0;i<n;i++)iter(root,v);const [a,b]=top(root);const d=dec(G,pi,a);d.p=b.w/b.n;return d;}
+  return {think,sync,setC:x=>C=x};
+})();
+/* ciò che l'avversario ha visto finire nella mia mano: informazione pubblica */
+function knInit(G){G.kn=G.players.map(emptyField);}
+function knPlay(G,pi,c){if(G.kn&&G.kn[pi][c]>0)G.kn[pi][c]--;}
+function knFx(G,pi,color,t){if(!G.kn)return;
+  if(color==='blu'&&t)G.kn[t.p][t.c]++;
+  const c=G.fx&&G.fx.card;if(!c||color==='bianco'||t==null)return;
+  if(G.kn[t][c]>0)G.kn[t][c]--;if(color==='verde')G.kn[pi][c]++;}
 </script>
 
 <script>
@@ -1078,11 +1173,14 @@ const avURI=g=>'data:image/svg+xml,'+encodeURIComponent(avSVG(g)).replace(/'/g,'
 function avMake(g){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=224;c.getContext('2d').drawImage(im,0,0,224,224);ok(c.toDataURL('image/jpeg',.86));}catch(e){no(e);}};im.onerror=no;im.src=avURI(g);});}
 function myGender(){try{return LS.getItem('spells_gender')==='f'?'f':'m';}catch(_){return 'm';}}
 var ui_botAv={};
+const MRN='Mr Processore',mrImg=()=>'img/mr.jpg';
+function mrGo(){delete ui_botAv[MRN];startGame(2,{names:[myName(),MRN],level:'immenso'});}
+const mrCard=t=>`<button class="mrb" data-mr="1" type="button"><span class="av ph" style="background-image:url('${mrImg()}')"></span><span><b>${t||'Sfida Mr Processore'}</b><small>Uno contro uno · livello Immenso</small></span></button>`;
 function loadBotAvatars(){
   if(!G)return;const my=gid;
   G.players.slice(1).forEach(p=>{
     if(ui_botAv[p.name])return;
-    const u=avURI(FEM.has(p.name)?'f':'m');ui_botAv[p.name]=u;const i=G.players.indexOf(p),av=document.querySelector(`.opp[data-pi="${i}"] .av`);if(av){av.classList.add('ph');av.style.backgroundImage=`url('${u}')`;const sv=av.querySelector('.mg');if(sv)sv.remove();}
+    const u=p.name===MRN&&G.level==='immenso'?mrImg():avURI(FEM.has(p.name)?'f':'m');ui_botAv[p.name]=u;const i=G.players.indexOf(p),av=document.querySelector(`.opp[data-pi="${i}"] .av`);if(av){av.classList.add('ph');av.style.backgroundImage=`url('${u}')`;const sv=av.querySelector('.mg');if(sv)sv.remove();}
   });
 }
 function pickBots(k){
@@ -1569,6 +1667,7 @@ function startMenu(){
   <p class="hint">${ui.teams?'Squadre da 2, solo con 4 o 6 giocatori: il compagno ti siede di fronte. Se uno dei due completa, vince la squadra. Con 2, 3 o 5 giocatori si gioca ognuno per sé.':'Ognuno per sé: vince il primo che completa.'}</p>
   <p>Quanti giocatori?</p>
   <div class="choices">${[2,3,4,5,6].map(n=>`<button data-n="${n}">${n} giocatori<small>${ui.teams&&n===4?'2 contro 2':ui.teams&&n===6?'2 contro 2 contro 2':n-1+' '+(n===2?'avversario':'avversari')}</small></button>`).join('')}</div>
+  ${mrCard()}
   ${loadSave()?`<button class="big" data-resume="1" style="margin-top:10px">${IC('play')}Riprendi la partita</button>`:''}
   ${loadTour()?`<button class="big" id="tResume" style="margin-top:10px">${IC('play')}Riprendi il torneo</button>`:''}
   <button class="big" id="tOpen" style="margin-top:10px">${IC('trophy')}Torneo</button>
@@ -2002,6 +2101,7 @@ function exitAsk(){
   o.innerHTML=`<div class="xp"><h2>Esci dallo scontro?</h2><p>${tg?'Il torneo resta salvato: potrai riprenderlo dal menu (questa sfida ricomincia da capo).':'La partita resta salvata: potrai riprenderla dal menu.'}</p><div class="choices"><button id="xSave">Esci e salva</button>${tg?'<button id="xAb">Abbandona il torneo</button>':'<button id="xNo2">Esci senza salvare</button>'}<button id="xBack" class="ghost">Continua a giocare</button></div></div>`;
   document.body.appendChild(o);SFX.modal();
 }
+Object.defineProperty(LEVEL_INFO,'immenso',{value:{label:'Immenso',desc:'Mr Processore: ragiona molte mosse avanti.'},enumerable:false});
 /* ===== Salvataggio e dati ===== */
 function svExport(){const o={};SVKEYS.forEach(k=>{try{const v=LS.getItem(k);if(v!=null)o[k]=v;}catch(_){}});return 'SPELLS1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));}
 function svImport(txt){
@@ -2032,7 +2132,7 @@ async function startGame(n,opts){
   hideModal();
   clearSave();
   gid++;const my=gid;
-  G=newGame(n,opts&&opts.names?opts.names:[myName(),...pickBots(n-1)]);G.level=(opts&&opts.level)||ui.level;G.tourGame=!!(opts&&opts.tour);
+  G=newGame(n,opts&&opts.names?opts.names:[myName(),...pickBots(n-1)]);G.level=(opts&&opts.level)||ui.level;if(G.level==='immenso')knInit(G);G.tourGame=!!(opts&&opts.tour);
   G.teams=(!G.tourGame&&ui.teams&&(n===4||n===6))?G.players.map((_,i)=>i%(n/2)):null;
   ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;
   syncHeader();
@@ -2068,7 +2168,7 @@ function resumeAsk(g){
 }
 async function resumeGame(g){
   hideModal();gid++;const my=gid;
-  G=g;if(G.tourGame){ui.tour=loadTour();if(!ui.tour)G.tourGame=false;}ui.level=G.level&&LEVEL_INFO[G.level]?G.level:ui.level;
+  G=g;if(G.tourGame){ui.tour=loadTour();if(!ui.tour)G.tourGame=false;}ui.level=Object.keys(LEVEL_INFO).includes(G.level)?G.level:ui.level;
   ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;ui.dealHide=false;
   syncHeader();say('Partita ripresa.');
   setStatus(G.turn===0?'Partita ripresa: tocca a te.':`Partita ripresa: turno di ${G.players[G.turn].name}`);
@@ -2115,10 +2215,13 @@ async function loop(my){
       if(my!==gid)return;
       // il giocatore "pensa" prima di giocare
       ui.thinking=pi;render();
-      await sleep(1300+Math.random()*1100);if(my!==gid)return;
+      let pick=null;
+      if(G.level==='immenso'&&G.players.length===2&&P.hand.length){const t0=performance.now();pick=await MR.think(G,pi,1500);const d=1300-(performance.now()-t0);if(d>0)await sleep(d);}
+      else await sleep(1300+Math.random()*1100);
+      if(my!==gid)return;
       ui.thinking=null;render();
       if(P.hand.length){
-        const pick=botPick(G,pi,G.level);
+        if(!pick)pick=botPick(G,pi,G.level);
         await doPlay(my,pi,pick.color,pick.target,true,spot(pi));
       }else say(P.name+' non ha carte da giocare.');
     }
@@ -2145,7 +2248,7 @@ async function turnAnnounce(pi){
 }
 async function doPlay(my,pi,color,botTarget,isBot,from){
   const P=G.players[pi];
-  const won=placeCard(G,pi,color);
+  knPlay(G,pi,color);const won=placeCard(G,pi,color);
   ui.hideStack=P.field[color]===1?{p:pi,c:color}:null;
   setStatus(`${P.name} gioca il Mago ${INFO[color].name}`);
   ui.last={pi,color};
@@ -2165,7 +2268,7 @@ async function doPlay(my,pi,color,botTarget,isBot,from){
     else if(info.list.length){t=await chooseHandTarget(color,info.list);hideModal();}
     if(my!==gid)return;
   }
-  const txt=applyEffect(G,pi,color,t);
+  const txt=applyEffect(G,pi,color,t);knFx(G,pi,color,t);
   setStatus(`${P.name}: ${txt}`);
   await fxEffect(pi,color,t);if(my!==gid)return;
   checkShuffle();
@@ -2188,7 +2291,7 @@ function finish(){
   showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>${title}</h2>
   <p>${me?'Hai':w.name+' ha'} messo in campo ${kind}.</p>
   <div class="wf">${COLORS.map(c=>miniHTML(G.winner,c)).join('')}</div>
-  <button class="big" id="again">Nuova partita</button></div>`);
+  ${G.level==='immenso'?'<button class="big" data-mr="1">Rivincita</button><button class="big" id="again" style="margin-top:8px;opacity:.85">Torna al menu</button>':'<button class="big" id="again">Nuova partita</button>'}</div>`);
 }
 
 /* ===== Tocchi: niente zoom, pagina ferma, mano sempre scorribile ===== */
@@ -2354,6 +2457,7 @@ document.addEventListener('click',e=>{
   const cl=t.closest('#mClose');
   if(cl){SFX.back();if(!G)startMenu();else if(G.over)finish();else if(cl.dataset.back==='game')hideModal();else startMenu();return;}
   if(t.closest('#bSnd')){if(ui.snd)SFX.sndOff();ui.snd=!ui.snd;SFX.on=ui.snd;try{if(ui.snd){SFX.musicStart();}else SFX.musicStop();}catch(_){}try{LS.setItem('spells_snd',ui.snd?'1':'0');}catch(_){}syncHeader();if(ui.snd)SFX.sndOn();return;}
+  if(t.closest('[data-mr]')){SFX.tap();mrGo();return;}
   if(t.closest('#svCalmo')){SFX.tap();setCalmo(!REDUCED);LS.setItem('spells_calmo',REDUCED?'1':'0');t.closest('#svCalmo').textContent='Animazioni: '+(REDUCED?'ridotte':'complete');return;}
   if(t.closest('#bFast')){SFX.tap();ui.fast=!ui.fast;try{LS.setItem('spells_fast',ui.fast?'1':'0');}catch(_){}syncHeader();avviso(ui.fast?'Gioco veloce':'Velocità normale');return;}
   if(t.closest('#log')){SFX.tap();ui.logOpen=!ui.logOpen;if(G)render();}
