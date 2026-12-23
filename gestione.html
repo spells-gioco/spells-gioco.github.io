@@ -64,7 +64,7 @@ function card(k){
   if(codA===k&&p.rec)i.append(el('div','cod',p.rec.replace(/(.{4})(?=.)/g,'$1-')));
   t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
-  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
+  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(p.rec)m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
   else{if(s!=='ok'||S[k]!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>act(db.ref('status/'+k).set('no')));if(p.rec)bt(codA===k?'Nascondi codice':'Codice','',()=>{codA=codA===k?null:k;draw();});bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
@@ -101,7 +101,7 @@ function conv(){
   const h=el('div','top'),ind=el('button','','Indietro');ind.onclick=()=>{apri=null;drawM();};h.append(ind,avatar(u),el('div','nm',nome(u)));
   const x=el('textarea');x.maxLength=600;x.rows=4;x.placeholder='Scrivi la risposta';x.setAttribute('aria-label','Risposta');x.value=v;
   const go=el('button','go','Rispondi');go.style.width='100%';
-  go.onclick=()=>{const t=x.value.trim();if(!t)return;go.disabled=true;$('err3').textContent='';const T=firebase.database.ServerValue.TIMESTAMP,m={},k=(L.filter(q=>q.da==='g').at(-1)||L.at(-1)).k;m['msg/'+u+'/'+db.ref('msg/'+u).push().key]={da:'t',k,x:t,t:T};m['msgi/'+u+'/t']=T;m['msgi/'+u+'/la']=T;x.value='';
+  go.onclick=()=>{const t=x.value.trim();if(!t)return;go.disabled=true;$('err3').textContent='';const T=firebase.database.ServerValue.TIMESTAMP,m={},k=(L.filter(q=>q.da==='g').at(-1)||L.at(-1)).k;m['msg/'+u+'/'+db.ref('msg/'+u).push().key]={da:'t',k,x:t,t:T};m['msgi/'+u+'/t']=T;m['msgi/'+u+'/la']=T;if(V.pg&&V.pg[u]&&V.pg[u].s)m['avvisi/pg/'+u+'/r']=T;x.value='';
     db.ref().update(m).catch(()=>{$('err3').textContent='Risposta non mandata: controlla la linea e riprova.';const y=$('mc').querySelector('textarea');if(y&&!y.value)y.value=t;}).finally(()=>{go.disabled=false;const g=$('mc').querySelector('.go');if(g)g.disabled=false;});};
   const b=el('div','b');if(armM){b.append(el('div','d','Eliminare tutti i messaggi con '+nome(u)+'? Spariscono anche dal suo gioco.'));const s=el('button','del','Sì, elimina'),n=el('button','','Annulla');s.onclick=()=>{const m={};m['msg/'+u]=null;m['msgi/'+u]=null;armM=false;apri=null;db.ref().update(m).catch(()=>{$('err3').textContent='Non riuscito: riprova.';});drawM();};n.onclick=()=>{armM=false;drawM();};b.append(s,n);}
   else{const s=el('button','del','Elimina i messaggi');s.onclick=()=>{armM=true;drawM();};b.append(s);}

@@ -2,6 +2,9 @@
 (()=>{
 const CFG=window.SPELLS_FB;
 if(!CFG||!CFG.apiKey||!window.firebase)return;
+/* Spells aperto la prima volta dall'icona sulla schermata Home: l'iPhone la tratta come un'app nuova,
+   quindi riprendo da lì il giocatore che aveva creato in Safari (il passaggio vale un'ora e una volta sola). */
+const PK=(new URLSearchParams(location.search).get('k')||'').match(/^[A-Z0-9]{24}$/);
 firebase.initializeApp(CFG);
 const au=firebase.auth(),db=firebase.database();
 if(CFG.emu){au.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});db.useEmulator('127.0.0.1',9000);}
@@ -30,13 +33,24 @@ async function sync(){
   if(k!==lastSent||!N.me){lastSent=k;try{await ref('players/'+N.uid).set({...p,t:(N.me&&N.me.t)||TS,last:TS});LS.setItem('spells_reg',N.uid);}catch(e){lastSent='';return;}}
   try{const d=svExport();if(d!==sync.d&&d.length<120000){sync.d=d;await ref('rec/'+p.rec).set({uid:N.uid,d});}}catch(_){}
 }
-au.onAuthStateChanged(u=>{
+let passando=false;
+async function passo(){ // true = sto riavviando con il giocatore ritrovato
+  if(!PK||hasProfile()||LS.getItem('spells_passo')===PK[0])return false;
+  try{const q=ref('ponte/'+PK[0]),v=(await q.get()).val();LS.setItem('spells_passo',PK[0]);if(!v||hasProfile())return false;
+    const a=JSON.parse(v.a);if(!a.uid||!a.stsTokenManager||!svImport(v.d))return false;
+    passando=true;showModal('<h2>Bentornato!</h2><p>Ritrovo il tuo giocatore…</p>');
+    if(v.r)LS.setItem('spells_rec',v.r);LS.setItem('spells_reg',a.uid);await q.remove().catch(()=>{});await au.currentUser.delete();
+    localStorage.setItem('firebase:authUser:'+CFG.apiKey+':[DEFAULT]',JSON.stringify(a));await LS.flush();location.reload();return true;
+  }catch(_){passando=false;return false;}
+}
+au.onAuthStateChanged(async u=>{
+  if(passando)return;
   if(!u){au.signInAnonymously().catch(()=>{N.err='rete';paint();});return;}
-  if(u.uid===N.uid)return;N.uid=u.uid;
+  if(u.uid===N.uid)return;if(await passo())return;N.uid=u.uid;
   const up=()=>{if(loaded<3)loaded++;check();};
   ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok')toast('Sei stato approvato: ora puoi giocare a distanza!');up();});
   ref('config/auto').on('value',s=>{N.auto=s.val()===true;up();});
-  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();
+  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();ntfOn();
 });
 let conn=false;ref('.info/connected').on('value',s=>{conn=s.val()===true;N.on=conn;if(!conn)onKey='';if(conn&&R0){presence();if(R0.open&&!R0.guest)showLobby(R0);}meOnline();bar();paint();});
 function check(){
@@ -119,7 +133,7 @@ function plGrid(){ // le foto di chi è online
   return `<div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>libero</small></button></div>`;
 }
 const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h.includes('data-ox')?XB('Chiudi').replace('class="mx"','class="mx" data-sx="1"'):''}${h}</div>`;document.body.appendChild(d);};
-const unsheet=()=>document.querySelectorAll('#ochi,#olist,#omsg').forEach(x=>x.remove());
+const unsheet=()=>document.querySelectorAll('#ochi,#olist,#omsg,#ontf').forEach(x=>x.remove());
 function plList(){sheet('olist',`<h2>Giocatori online</h2><p>Tocca una foto per sfidare.</p><div id="olg">${plGrid()}</div><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);}
 function plAsk(u){ // ho toccato una foto
   const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>';
@@ -218,6 +232,7 @@ const when=t=>new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',ho
 const msL=()=>Object.values(MS||{}).filter(m=>m&&m.t).sort((a,b)=>a.t-b.t);
 const msNew=()=>msL().filter(m=>m.da==='t'&&m.t>(MI.lp||0)).length;
 const MSK={mazzo:'Ciao! Mi piace Spells e vorrei il mazzo di carte vero. Mi dite come posso averlo?'};
+const letto=()=>{ref('msgi/'+N.uid+'/lp').set(TS).catch(()=>{});if(APG&&APG.s)ref('avvisi/pg/'+N.uid+'/l').set(TS).catch(()=>{});};
 function msgOn(){
   if(msOff)msOff();const a=ref('msg/'+N.uid),b=ref('msgi/'+N.uid);
   const h1=a.on('value',s=>{MS=s.val()||{};msgPaint();},()=>{MS=null;msgPaint();}),h2=b.on('value',s=>{MI=s.val()||{};msgPaint();},()=>{});
@@ -226,12 +241,13 @@ function msgOn(){
 function msgPaint(){
   const z=$('#oMz');if(z)z.hidden=!(MS&&hasProfile());
   const n=msNew(),b=document.querySelector('#oScrivi .nbad');if((ui.meN||0)!==n){ui.meN=n;drawMe();}
+  if(MS&&navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
   if(b){b.hidden=!n;b.textContent=n;$('#oScrT').textContent=n?'Il team ti ha risposto':msL().length?'I tuoi messaggi al team':'Scrivi al team di Spells';}
   const e=$('#msL');if(e){const L=msL();
     e.innerHTML=L.map(m=>`<div class="ms ${m.da==='t'?'mt':'mg'}"><small>${m.da==='t'?'Team di Spells':'Tu'}, ${when(m.t)}</small>${txt(m.x)}</div>`).join('');
     const u=L[L.length-1],w=$('#msW');w.hidden=!u||u.da==='t';
     $('#msN').textContent=u?'Vuoi aggiungere qualcosa?':'Il tuo messaggio';
-    if(n)ref('msgi/'+N.uid+'/lp').set(TS).catch(()=>{});
+    if(n)letto();
   }else if(n&&n!==msSeen&&!$('#mAnch')&&!(G&&G.net&&!G.over)&&!$('#splash'))toast('Il team di Spells ti ha risposto: lo trovi nel menu, in alto a destra.');
   msSeen=n;
 }
@@ -240,7 +256,7 @@ const _me=meMenu;
 meMenu=function(){
   if(R0||KN)return toast('Prima chiudi la stanza con la X.');
   if(msNew())return msgScreen();
-  _me();const b=$('#modal #tBack');if(b&&MS)b.insertAdjacentHTML('beforebegin',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>`);msgPaint();
+  _me();const b=$('#modal #tBack');if(b&&MS)b.insertAdjacentHTML('beforebegin',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>${ntfPuo()?`<button class="big" id="oNtf" type="button" style="margin-top:8px">Attiva le notifiche</button>`:''}`);msgPaint();
 };
 /* appena si apre il gioco: guarda che il team ti ha risposto */
 function msgPop(){
@@ -249,6 +265,44 @@ function msgPop(){
   sheet('omsg',`<h2>Il team di Spells ti ha risposto!</h2><div class="ms mt">${L.map(m=>txt(m.x)).join('<br><br>')}</div><button class="big" data-omr="1" type="button">Rispondi</button><button class="big" data-ox="1" data-oml="1" type="button" style="margin-top:8px;opacity:.85">Ho letto</button>`);SFX.turn();
 }
 setInterval(msgPop,900);
+/* ----- notifiche sul telefono del giocatore ----- */
+const iOS=/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),casa=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const ntfOk='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),un64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let APUB=null,APG=null,ntfOff=null;
+function ntfOn(){if(ntfOff)ntfOff();const a=ref('avvisi/pub'),h=a.on('value',s=>{APUB=s.val();ntfRinnova();},()=>{}),b=ref('avvisi/pg/'+N.uid),h2=b.on('value',s=>{APG=s.val()||{};ntfRinnova();},()=>{});ntfOff=()=>{a.off('value',h);b.off('value',h2);};}
+const ntfSi=()=>ntfOk&&Notification.permission==='granted'&&!!(APG&&APG.s)&&LS.getItem('spells_ntf_pub')===APUB;
+async function chiudi(pub,o){const EC={name:'ECDH',namedCurve:'P-256'},k=await crypto.subtle.importKey('raw',un64(pub),EC,false,[]),e=await crypto.subtle.generateKey(EC,true,['deriveBits']),d=await crypto.subtle.deriveBits({name:'ECDH',public:k},e.privateKey,256),a=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',d),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+  return [b64(await crypto.subtle.exportKey('raw',e.publicKey)),b64(iv),b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},a,new TextEncoder().encode(JSON.stringify(o))))].join('.');}
+async function ntfIscrivi(){
+  const reg=await navigator.serviceWorker.register('gestione-sw.js');await navigator.serviceWorker.ready;
+  const o=await reg.pushManager.getSubscription();if(o)await o.unsubscribe();
+  const s=(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(APUB)})).toJSON();
+  LS.setItem('spells_ntf_pub',APUB);await ref('avvisi/pg/'+N.uid+'/s').set(await chiudi(APUB,{endpoint:s.endpoint,keys:s.keys}));
+}
+function ntfRinnova(){ // il team ha rifatto la chiave: mi riscrivo da solo
+  if(ntfRinnova.b||!ntfOk||!APUB||!APG||!N.me||Notification.permission!=='granted'||!LS.getItem('spells_ntf_pub')||ntfSi())return;ntfRinnova.b=1;ntfIscrivi().catch(()=>{});}
+async function ntfAttiva(b){
+  const e=$('#nfE');b.disabled=true;
+  try{const p=await Notification.requestPermission();if(p!=='granted'){e.textContent='Le notifiche sono bloccate per Spells: puoi accenderle dalle impostazioni del telefono.';b.disabled=false;return;}
+    b.textContent='Attivo…';await ntfIscrivi();document.querySelectorAll('#ontf').forEach(x=>x.remove());toast('Notifiche attive: ti avvisiamo quando il team risponde.');if($('#oNtf'))$('#oNtf').remove();
+  }catch(_){e.textContent='Non riesco ad attivarle adesso. Riprova tra poco.';b.disabled=false;b.textContent='Attiva le notifiche';}
+}
+const ntfPuo=()=>!!APUB&&!!N.me&&!!APG&&!ntfSi()&&(ntfOk?Notification.permission!=='denied':iOS&&!casa);
+function ntfChiedi(){
+  LS.setItem('spells_ntf',String(Date.now()));const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Non ora</button>';
+  if(ntfOk)return sheet('ontf',`<h2>Vuoi le notifiche?</h2><p>Quando il team di Spells ti risponde, ti arriva un avviso sul telefono, anche a gioco chiuso.</p><p id="nfE" role="alert" style="color:#ffb3a8"></p><button class="big" id="nfGo" type="button">Attiva le notifiche</button>${no}`);
+  sheet('ontf',`<h2>Vuoi le notifiche?</h2><p>Quando il team di Spells ti risponde, ti arriva un avviso. Sull'iPhone serve prima l'icona di Spells sulla schermata Home:</p><ol><li>Premi il tasto <b>Condividi</b> di Safari.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li><li>Apri Spells dalla nuova icona: ritrovi il tuo giocatore e attivi le notifiche.</li></ol><p style="font-size:13px;color:#d8ccaa">Se non lo ritrovi, usa il codice di recupero: <b style="color:#ffe08a;white-space:nowrap">${recShow(recCode())}</b></p><p id="nfE" role="alert" style="color:#ffb3a8"></p><button class="big" data-ox="1" type="button">Ho capito</button>`);
+  ponte();
+}
+async function ponte(){ // preparo il passaggio del giocatore verso l'icona: vale un'ora, una volta sola
+  if(ponte.t&&Date.now()-ponte.t<3000000)return;ponte.t=Date.now();
+  try{const k=Array.from({length:24},()=>AB[rnd(32)]).join('');await ref('ponte/'+k).set({a:JSON.stringify(au.currentUser.toJSON()),d:svExport(),r:recCode(),t:TS});history.replaceState(null,'',location.pathname+'?k='+k);}
+  catch(_){ponte.t=0;const e=$('#nfE');if(e)e.textContent='Prima di farlo copia il codice di recupero da «Salvataggio e dati»: ti servirà per ritrovare il giocatore.';}
+}
+function ntfPop(){ // all'apertura, al massimo una volta ogni 3 giorni
+  if(!ntfPuo()||Date.now()-(+LS.getItem('spells_ntf')||0)<259200000||msNew()||R0||KN||!$('#mAnch')||$('#modal').hidden||$('#splash')||document.querySelector('.osheet,#osfida,#nblock'))return;ntfChiedi();
+}
+setInterval(ntfPop,1500);
 function msgScreen(k){
   const ch=[['mazzo','Vorrei il mazzo'],['altro','Informazioni'],['problema','Un problema']];msgScreen.k=k||'altro';
   showModal(`<h2>Scrivi al team</h2><div id="msL"></div><p class="mwait" id="msW" hidden><b>Abbiamo mandato il tuo messaggio al team.</b> Attendi la loro risposta: quando arriva te lo diciamo appena apri il gioco, e vedi un numerino rosso sul tuo avatar in alto a destra.</p>
@@ -511,7 +565,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)ref('msgi/'+N.uid+'/lp').set(TS).catch(()=>{});e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -519,7 +573,7 @@ document.addEventListener('click',ev=>{
 const css=document.createElement('style');css.textContent=`
 #ntoast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);opacity:0;transition:.3s;z-index:90;background:#2a1f55;border:1px solid #e9c46a;color:#ffe9b0;border-radius:14px;padding:12px 18px;font-size:15px;max-width:86%;text-align:center;pointer-events:none}
 #ntoast.on{transform:translate(-50%,0);opacity:1}
-.osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#omsg>div{max-height:84vh;overflow-y:auto}#omsg .ms{margin:10px 0 14px}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
+.osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ontf ol{text-align:left;padding-left:22px;margin:10px 0 14px;line-height:1.45}#ontf li{margin:0 0 7px}#ontf li b{color:#ffe08a}#omsg>div,#ontf>div{max-height:84vh;overflow-y:auto}#omsg .ms{margin:10px 0 14px}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div{max-height:84vh;overflow-y:auto}
 .ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}
 .oinv{background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;margin:12px 0 16px}.oinv b{display:block;color:#ffe08a;font-size:16px}.oinv span{display:block;font-size:13px;color:#d8ccaa;margin:2px 0 10px}.oinv .pbtns{margin:0}
@@ -543,6 +597,8 @@ const css=document.createElement('style');css.textContent=`
 #modal ul{margin:4px 0 14px;padding-left:20px;color:#d8ccaa;font-size:14px;line-height:1.45}#modal li{margin:0 0 6px}#modal li b{color:#ffe08a}.ohow{margin:12px 0}.ohow summary{color:#ffe08a;padding:10px 0;font-size:15px}#oRT{margin-top:14px}
 .oons{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}.oons div{flex:none}.oons>div{width:62px;text-align:center}.oons .av{margin:0 auto 4px}.oons span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #oOpen:disabled,#oRe:disabled{opacity:.45}#modal .hint a{color:#ffe08a}`;document.head.appendChild(css);
+if(ntfOk)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='messaggi'&&msNew()&&!R0&&!KN&&ui.menu){msgPop.t=0;msgPop();}});
+if(PK)try{history.replaceState(null,'',location.pathname);}catch(_){}
 // il menu può essere già sullo schermo quando questo file si carica
 if($('#mAnch')&&!$('#oOpen'))startMenu();else if($('#pSave')&&!$('#rcIn'))profileScreen(ui.pedit);
 })();
