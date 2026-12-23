@@ -1789,6 +1789,10 @@ function openPick(pi,sel){
   <button id="fkMin" type="button">Guarda il tavolo</button></div>`;
 }
 function closePick(){ui.hk=null;const hb=$('#hkBack');if(hb)hb.remove();const d=$('#fpick');if(d)d.remove();document.body.classList.remove('picking');}
+/* doppio tocco sullo stesso bersaglio = conferma, come il pulsante sotto */
+function due(k){const n=Date.now(),s=ui.dt&&ui.dt.k===k&&n-ui.dt.t<900;ui.dt=s?null:{k,t:n};return s;}
+function okHand(){if(!ui.hk||ui.hk.sel==null||!ui.targetResolve)return;const r=ui.targetResolve,v=ui.hk.sel;ui.targetResolve=null;closePick();SFX.target();r(v);}
+function okField(){if(!ui.pk||!ui.pk.c||!ui.targetResolve)return;const r=ui.targetResolve,v={p:ui.pk.p,c:ui.pk.c};ui.targetResolve=null;closePick();SFX.target();r(v);}
 function openRules(tab){
   if($('#rview'))return;tab=tab||'regolamento';
   const d=document.createElement('div');d.id='rview';
@@ -1815,7 +1819,7 @@ function rulesModal(back){
 }
 function chooseHandTarget(color,list){
   return new Promise(res=>{
-    ui.targetResolve=res;ui.hk={color,list,sel:list.length===1?list[0]:null};
+    ui.targetResolve=res;ui.dt=null;ui.hk={color,list,sel:list.length===1?list[0]:null};
     openHandPick();
   });
 }
@@ -1832,7 +1836,7 @@ function openHandPick(){
 }
 function chooseFieldTarget(color){
   return new Promise(res=>{
-    ui.targetResolve=res;ui.mode='field';
+    ui.targetResolve=res;ui.dt=null;ui.mode='field';
     setStatus(color==='rosso'?'Scegli il mago da distruggere':'Scegli il mago da riprendere in mano');
     setStatus(color==='rosso'?'Scegli il mago da distruggere':'Scegli il mago da riprendere in mano');
     render();ui.pickCol=color;document.body.classList.add('picking');
@@ -2453,17 +2457,17 @@ document.addEventListener('click',e=>{
   if(t.closest('#hkBack')){SFX.modal();$('#hkBack').remove();if(ui.targetResolve&&ui.hk)openHandPick();return;}
   if(t.closest('#fpick')&&ui.hk){
     const h=t.closest('[data-hk]');
-    if(h){SFX.select();ui.hk.sel=+h.dataset.hk;openHandPick();}
+    if(h){if(due('h'+h.dataset.hk)){okHand();return;}SFX.select();ui.hk.sel=+h.dataset.hk;openHandPick();}
     else if(t.closest('#fkMin')){SFX.back();$('#fpick').remove();const b=document.createElement('button');b.id='hkBack';b.className='big';b.textContent='Torna alla scelta';document.body.appendChild(b);}
-    else if(t.closest('#hkOk')&&ui.hk.sel!=null&&ui.targetResolve){const r=ui.targetResolve,v=ui.hk.sel;ui.targetResolve=null;closePick();SFX.target();r(v);}
+    else if(t.closest('#hkOk'))okHand();
     return;
   }
   if(t.closest('#fpick')){
     const a=t.closest('[data-fkp]'),c=t.closest('[data-fkc]');
     if(a){SFX.tap();openPick(+a.dataset.fkp);}
-    else if(c){SFX.select();openPick(ui.pk.p,c.dataset.fkc);}
+    else if(c){if(due('f'+ui.pk.p+c.dataset.fkc)){okField();return;}SFX.select();openPick(ui.pk.p,c.dataset.fkc);}
     else if(t.closest('#fkMin')){SFX.back();$('#fpick').remove();}
-    else if(t.closest('#fkOk')&&ui.pk.c&&ui.targetResolve){const r=ui.targetResolve;ui.targetResolve=null;const v={p:ui.pk.p,c:ui.pk.c};closePick();SFX.target();r(v);}
+    else if(t.closest('#fkOk'))okField();
     return;
   }
   if(ui.mode==='field'&&ui.targetResolve&&G){
