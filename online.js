@@ -89,7 +89,7 @@ profileScreen=function(e){
   if(!e)sv.insertAdjacentHTML('afterend',`<p class="hint" style="margin:14px 0 2px">Avevi già un giocatore su un altro telefono?</p><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" placeholder="Codice di recupero"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg"></p>`);
 };
 const _save=saveMenu;
-saveMenu=function(){_save();const p=document.querySelector('#modal .panel');if(p&&LS.getItem('spells_reg'))p.querySelectorAll('.tm').forEach(x=>{if(/Dove si salva/.test(x.textContent))x.lastElementChild.textContent='telefono e database';});if(p&&hasProfile())p.querySelector('h2').insertAdjacentHTML('afterend',`<p class="hint">Il tuo codice di recupero: serve per ritrovare il giocatore se cambi telefono. Conservalo e non darlo a nessuno: solo chi gestisce Spells può vederlo, per aiutarti se lo perdi.</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>`);};
+saveMenu=function(){_save();const p=document.querySelector('#modal .panel');if(p&&LS.getItem('spells_reg'))p.querySelectorAll('.tm').forEach(x=>{if(/Dove si salva/.test(x.textContent))x.lastElementChild.textContent='telefono e database';});if(p&&hasProfile())p.querySelector('h2').insertAdjacentHTML('afterend',`<p class="hint">Il tuo codice di recupero: serve per ritrovare il giocatore se cambi telefono. Conservalo e non darlo a nessuno: solo chi gestisce Spells può vederlo, per aiutarti se lo perdi.</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>`);if(p&&hasProfile()&&$('#modal #tBack'))$('#modal #tBack').insertAdjacentHTML('beforebegin',`<p style="margin-top:14px">Hai il codice di un altro tuo giocatore?</p><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="Codice di recupero"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg" role="status"></p>`);};
 function stTxt(){
   if(!conn||loaded<3)return N.err?'Non riesco a collegarmi. Controlla la linea.':'Collegamento in corso…';
   if(can())return 'Sfida un amico, ognuno dal suo telefono.';
@@ -311,8 +311,7 @@ const _me=meMenu;
 meMenu=function(){
   if(R0||KN)return toast('Prima chiudi la stanza con la X.');
   if(msNew())return msgScreen();
-  _me();{const m=document.querySelector('#modal .mecard');if(m&&LS.getItem('spells_reg'))m.insertAdjacentHTML('afterend',`<p>Il tuo codice di recupero</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div><p class="hint">Serve per ritrovare il giocatore se cambi telefono. Non darlo a nessuno.</p>`);
-    const t=$('#modal #tBack');if(t)t.insertAdjacentHTML('beforebegin',`<p style="margin-top:14px">Hai il codice di un altro tuo giocatore?</p><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="Codice di recupero"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg" role="status"></p>`);}
+  _me();{const m=document.querySelector('#modal .mecard');if(m&&LS.getItem('spells_reg'))m.insertAdjacentHTML('afterend',`<p>Il tuo codice di recupero</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div><p class="hint">È sempre lo stesso: con questo ritrovi il tuo giocatore su un altro telefono. Non darlo a nessuno.</p>`);}
   const b=$('#modal #tBack');if(b&&MS)$('#modal #svOpen').insertAdjacentHTML('afterend',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>${ntfPuo()?`<button class="big" id="oNtf" type="button" style="margin-top:8px">Attiva le notifiche</button>`:''}`);msgPaint();
 };
 /* appena si apre il gioco: guarda che il team ti ha risposto */
@@ -619,7 +618,9 @@ async function recover(){
   if(!N.uid||!conn)return say2('Sei senza linea: riprova tra poco.');
   say2('Cerco il tuo giocatore…');
   try{const v=(await ref('rec/'+c).get()).val();if(!v||!svImport(v.d))return say2('Codice non trovato: controlla di averlo scritto bene.');
-    LS.setItem('spells_from',c.slice(0,4)+'…');LS.removeItem('spells_rec');LS.removeItem('spells_reg');say2('Trovato! Riavvio…');await LS.flush();setTimeout(()=>location.reload(),700);
+    LS.setItem('spells_from',c.slice(0,4)+'…');
+    let mio=false;try{await ref('rec/'+c).set({uid:N.uid,d:v.d});mio=true;}catch(_){}if(mio)LS.setItem('spells_rec',c);else LS.removeItem('spells_rec'); // il codice resta lo stesso
+    LS.removeItem('spells_reg');say2('Trovato! Riavvio…');await LS.flush();setTimeout(()=>location.reload(),700);
   }catch(_){say2('Non riesco a collegarmi. Riprova.');}
 }
 document.addEventListener('click',ev=>{
