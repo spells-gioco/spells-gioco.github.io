@@ -823,6 +823,8 @@ function botPick(G,pi,lvl){
   });
   return best;
 }
+// tutte le carte sono in campo, nessuno può più pescare o giocare e nessuno ha completato: nessuno ha vinto
+function stallo(G){return !G.over&&!G.deck.length&&!G.discard.length&&G.players.every(p=>!p.hand.length);}
 /*ENGINE_END*/
 /* ===== Mr Processore (solo uno contro uno) =====
    Immagina migliaia di partite possibili a partire da ciò che può vedere davvero:
@@ -1890,7 +1892,7 @@ function rulesModal(back){
   <p><b>Come si vince:</b> per primo, in qualsiasi momento, hai davanti a te i maghi di tutti e 5 i colori, oppure 5 maghi dello stesso colore.</p>
   <p><b>Preparazione:</b> mazzo da 50 carte (10 per colore), 3 carte in mano a testa. Un dado D6 a testa decide chi inizia: il numero più alto parte, a pari punteggio si rilancia. Poi si gioca in senso orario.</p>
   <p><b>Il tuo turno:</b></p><ul><li>peschi una carta dal mazzo;</li><li>giochi un mago dalla mano, scoperto davanti a te, e ne applichi l'effetto.</li></ul>
-  <p>Se il mazzo finisce, gli scarti vengono rimescolati e formano un nuovo mazzo.</p>
+  <p>Se il mazzo finisce, gli scarti vengono rimescolati e formano un nuovo mazzo. Se tutte le carte sono in campo e nessuno ha completato i suoi maghi, nessuno ha vinto.</p>
   <button class="big" id="mClose" data-back="${back}">Chiudi</button>`);
 }
 function chooseHandTarget(color,list){
@@ -2356,6 +2358,7 @@ async function resumeGame(g){
 }
 async function loop(my){
   while(!G.over&&my===gid){
+    if(stallo(G)){clearSave();nessunoVince();return;}
     saveGame();
     const pi=G.turn,P=G.players[pi];
     G.turns++;
@@ -2379,6 +2382,7 @@ async function loop(my){
         await fxDraw(0,c);
       }
       if(my!==gid)return;
+      if(!P.hand.length){ui.hide=null;render();setStatus('Non hai carte da giocare: passi il turno.');say('Non hai carte da giocare: passi il turno.');await sleep(1800);if(my!==gid)return;G.turn=(G.turn+1)%G.players.length;continue;}
       ui.hide=null;ui.mode='play';render();SFX.turn();
       const idx=await new Promise(r=>{ui.playResolve=r;});
       if(my!==gid)return;
@@ -2453,6 +2457,11 @@ async function doPlay(my,pi,color,botTarget,isBot,from){
   say(`${P.name} ▸ Mago ${INFO[color].name} — ${txt}`);
   render();
   await sleep(isBot?800:250); // tempo per leggere che cosa è successo
+}
+function nessunoVince(){
+  G.over=true;G.winner=null;{const bx=$('#bExit');if(bx)bx.hidden=true;}
+  setStatus('Nessuno ha vinto');render();SFX.lose();
+  showModal(`<div class="win"><h2>Nessuno ha vinto</h2><p>Tutte le 50 carte sono in campo e nessuno ha completato i suoi maghi.</p><button class="big" id="again">Nuova partita</button></div>`);
 }
 function finish(){
   {const bx=$('#bExit');if(bx)bx.hidden=true;}
@@ -2741,7 +2750,7 @@ document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="config.js?71d26ba828"></script>
-<script src="online.js?71d26ba828"></script>
+<script src="config.js?469f084b71"></script>
+<script src="online.js?469f084b71"></script>
 </body>
 </html>
