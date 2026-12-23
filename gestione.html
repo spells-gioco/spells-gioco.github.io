@@ -19,7 +19,7 @@ button:disabled{opacity:.5}:focus-visible{outline:3px solid #fff;outline-offset:
 [hidden]{display:none!important}
 </style></head><body><div class="w">
 <h1>Gestione Spells</h1><p class="sub" id="chi">Solo per chi gestisce il gioco</p>
-<form id="login" hidden><input id="em" type="email" placeholder="Email" autocomplete="username" required aria-label="Email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password"><button class="go" style="width:100%">Entra</button><p class="err" id="err" role="alert"></p></form>
+<form id="login" method="post" action="gestione.html" autocomplete="on" hidden><input id="em" name="username" type="email" placeholder="Email" autocomplete="username" required aria-label="Email"><input id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password"><button class="go" style="width:100%">Entra</button><p class="err" id="err" role="alert"></p></form>
 <main id="app" hidden>
 <label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br>Spento: ogni nuovo giocatore aspetta il tuo sì per giocare a distanza.</span></label>
 <div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p><button id="out">Esci</button></main>
@@ -59,7 +59,8 @@ function card(k){
 const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{f(s.val());draw();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
 au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
   if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});}});
-$('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{$('pw').value='';}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
+try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
+$('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
 $('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();
 }
 </script></body></html>
