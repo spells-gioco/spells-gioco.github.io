@@ -111,9 +111,9 @@ async function iscrivi(){ // la mia riga nell'elenco
 function elCarica(f){if(!can()||(!f&&Date.now()-elT<45000))return;elT=Date.now();ref('elenco').orderByChild('l').limitToLast(80).get().then(s=>{EL=s.val()||{};hallPaint();}).catch(()=>{});}
 const chi=u=>hall.online[u]||EL[u];
 /* creatori del gioco: li nomina il gestore, che dà a ciascuno una carta limitata. Accettano sempre la sfida:
-   se il creatore non c'è gioca il suo mago (il computer). Lo spieghiamo per tutti i creatori, uguale, senza dire partita per partita chi sta giocando. */
+   se il creatore non c'è gioca il suo mago (il computer). È scritto nella pagina Privacy. */
 let CR={},crOff=null;const isCr=u=>LC.includes(CR[u]);
-const CRT='Accetta sempre la sfida: ha qualche minuto per entrare, e se non può gioca il suo mago.';
+const CRT='Accetta sempre la sfida: la partita comincia entro qualche minuto.';
 const crB=u=>isCr(u)?`<i class="crb">Creatore</i>`:'',crN=u=>isCr(u)?'<p class="crn">Creatore del gioco</p>':'';
 function crOn(){if(crOff)return;const a=ref('creatori'),h=a.on('value',s=>{CR=s.val()||{};const c=CR[N.uid];if(setCreatore(c)){if(ui.crC)toast('Sei un creatore del gioco! Hai la carta limitata del Mago '+INFO[ui.crC].name+'.');if($('#mAnch'))startMenu();}hallPaint();},()=>{crOff=null;});crOff=()=>a.off('value',h);}
 let hall={online:{},lobby:{}},hallOff=null;
@@ -227,7 +227,7 @@ function chWait(r){const w=r.ch;
   showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">${w.off?'Resta su questa schermata: appena apre il gioco e accetta, la partita comincia da sola.':'Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.'}</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
   clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},45000);}
 function chEnd(r,m){if(r.ch&&r.ch.cr){if(!r.crNo){r.crNo=1;r.crT=Math.min(r.crT||1/0,Date.now()+4000+Math.random()*8000);}return;}r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();onlineMenu(m);}
-const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo. Se è offline, gli mandiamo un avviso sul telefono.</li><li><b>I creatori del gioco</b> sono sempre online e accettano sempre la sfida. Hanno fino a cinque minuti per entrare: se non possono, al loro posto gioca il loro mago, guidato dal computer.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
+const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo. Se è offline, gli mandiamo un avviso sul telefono.</li><li><b>I creatori del gioco</b> sono sempre online e accettano sempre la sfida: la partita comincia entro cinque minuti.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
 function onlineMenu(msg){
   const r=LS.getItem('spells_room');hallOn();elCarica();
   showModal(`<h2>Gioca Online</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
