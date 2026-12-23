@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
   workflow_dispatch:
+    inputs:
+      prova:
+        description: 'Manda un avviso di prova'
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -19,6 +24,7 @@ jobs:
       - name: Controlla i messaggi
         env:
           CHIAVE: ${{ secrets.AVVISI_CHIAVE }}
+          PROVA: ${{ inputs.prova }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$CHIAVE" ]; then echo "Avvisi non ancora attivi"; exit 0; fi

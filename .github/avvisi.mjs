@@ -11,7 +11,7 @@ const r=await fetch(DB);if(!r.ok){console.log('Avvisi non ancora disponibili: '+
 const v=await r.json();if(!v||!v.sub){console.log('Nessun telefono da avvisare.');process.exit(0);}
 if(v.pub!==pub){console.log('::error::La chiave su GitHub non è quella del gestionale: rifalla.');process.exit(1);}
 const da=Date.parse(process.env.ULTIMO||'')||Date.now()-15*60000; // ultima volta che ho controllato
-const n=Math.max(0,(v.tot||0)-(v.letti||0)),nuovo=n>0&&(v.t||0)>=da,prova=(v.prova||0)>=da;
+const n=Math.max(0,(v.tot||0)-(v.letti||0)),nuovo=n>0&&(v.t||0)>=da,prova=process.env.PROVA==='true'||(v.prova||0)>=da;
 console.log(JSON.stringify({da:new Date(da).toISOString(),n,nuovo,prova}));
 if(!nuovo&&!prova)process.exit(0);
 const msg=nuovo?{t:'Spells',b:n===1?'Hai un nuovo messaggio da un giocatore.':`Hai ${n} messaggi da leggere.`,n}:{t:'Spells',b:'Avviso di prova: funziona!',n:n||1};
@@ -23,7 +23,7 @@ for(const c of Object.values(v.sub)){
     const [e,iv,t]=c.split('.'),bits=await wc.subtle.deriveBits({name:'ECDH',public:await wc.subtle.importKey('raw',un(e),EC,false,[])},priv,256);
     const a=await wc.subtle.importKey('raw',await wc.subtle.digest('SHA-256',bits),'AES-GCM',false,['decrypt']);
     const s=JSON.parse(new TextDecoder().decode(await wc.subtle.decrypt({name:'AES-GCM',iv:un(iv)},a,un(t))));
-    await webpush.sendNotification(s,JSON.stringify(msg),{TTL:86400,urgency:'high'});console.log('Avviso mandato.');
+    const q=await webpush.sendNotification(s,JSON.stringify(msg),{TTL:86400,urgency:'high'});console.log('Avviso mandato a '+new URL(s.endpoint).host+': '+q.statusCode);
   }catch(e){male++;console.log('::warning::Avviso non riuscito: '+(e.statusCode||e.message));}
 }
 process.exit(male&&male===Object.keys(v.sub).length?1:0);
