@@ -102,7 +102,7 @@ function conv(){
   const x=el('textarea');x.maxLength=600;x.rows=4;x.placeholder='Scrivi la risposta';x.setAttribute('aria-label','Risposta');x.value=v;
   const go=el('button','go','Rispondi');go.style.width='100%';
   go.onclick=()=>{const t=x.value.trim();if(!t)return;go.disabled=true;$('err3').textContent='';const T=firebase.database.ServerValue.TIMESTAMP,m={},k=(L.filter(q=>q.da==='g').at(-1)||L.at(-1)).k;m['msg/'+u+'/'+db.ref('msg/'+u).push().key]={da:'t',k,x:t,t:T};m['msgi/'+u+'/t']=T;m['msgi/'+u+'/la']=T;if(V.pg&&V.pg[u]&&V.pg[u].s)m['avvisi/pg/'+u+'/r']=T;x.value='';
-    db.ref().update(m).catch(()=>{$('err3').textContent='Risposta non mandata: controlla la linea e riprova.';const y=$('mc').querySelector('textarea');if(y&&!y.value)y.value=t;}).finally(()=>{go.disabled=false;const g=$('mc').querySelector('.go');if(g)g.disabled=false;});};
+    db.ref().update(m).then(()=>chiama('risposta',{a:u})).catch(()=>{$('err3').textContent='Risposta non mandata: controlla la linea e riprova.';const y=$('mc').querySelector('textarea');if(y&&!y.value)y.value=t;}).finally(()=>{go.disabled=false;const g=$('mc').querySelector('.go');if(g)g.disabled=false;});};
   const b=el('div','b');if(armM){b.append(el('div','d','Eliminare tutti i messaggi con '+nome(u)+'? Spariscono anche dal suo gioco.'));const s=el('button','del','Sì, elimina'),n=el('button','','Annulla');s.onclick=()=>{const m={};m['msg/'+u]=null;m['msgi/'+u]=null;armM=false;apri=null;db.ref().update(m).catch(()=>{$('err3').textContent='Non riuscito: riprova.';});drawM();};n.onclick=()=>{armM=false;drawM();};b.append(s,n);}
   else{const s=el('button','del','Elimina i messaggi');s.onclick=()=>{armM=true;drawM();};b.append(s);}
   c.replaceChildren(h,...L.map(m=>{const e=el('div','ms '+(m.da==='t'?'t':'g'));e.append(el('small','',(m.da==='t'?'Tu':KN[m.k]||'Informazioni')+', '+quando(m.t)),m.x);return e;}),...(P[u]?[x,go]:[el('p','d','Questo giocatore è stato eliminato: non puoi rispondergli.')]),b);
@@ -111,8 +111,18 @@ function conv(){
 }
 let arr={};const pronti=()=>arr.msg&&arr.msgi&&arr.avvisi;
 const onM=(p,f)=>{delete arr[p];const r=db.ref(p),h=r.on('value',s=>{arr[p]=1;mErr=false;f(s.val());drawM();},()=>{mErr=true;drawM();});subs.push(()=>r.off('value',h));};
+async function chiama(tipo,o){if(!C.w)return false;try{const q=await fetch(C.w,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tipo,io:au.currentUser.uid,token:await au.currentUser.getIdToken(),...o})});return (await q.json()).ok===true;}catch(_){return false;}}
+/* elenco dei giocatori approvati, per vedere online e offline nel gioco: aggiungo chi manca e tolgo chi non c'è più */
+let EL=null,elF='';
+const mini=a=>new Promise(r=>{if(!okAv(a))return r(null);if(!/^data:/.test(a))return r(a);const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),m=Math.min(i.width,i.height);g.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);r(c.toDataURL('image/jpeg',.72));}catch(_){r(null);}};i.onerror=()=>r(null);i.src=a;});
+async function elenco(){
+  if(!EL||!arr.msg||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
+  for(const k of Object.keys(EL))if(!P[k]||stato(k)!=='ok')m['elenco/'+k]=null;
+  for(const k of Object.keys(P))if(stato(k)==='ok'&&!EL[k]){const o={name:P[k].name,l:P[k].last||P[k].t||1,n:false},a=await mini(P[k].av);if(a&&a.length<16000)o.av=a;m['elenco/'+k]=o;}
+  const f=Object.keys(m).sort().join();if(!f||f===elF)return;elF=f;db.ref().update(m).catch(()=>{});
+}
 /* ----- avvisi sul telefono -----
-   La chiave segreta nasce qui, sul telefono del gestore, e va incollata solo su GitHub: non passa da nessun'altra parte. */
+   La chiave segreta nasce qui, sul telefono del gestore, e va incollata solo su Cloudflare: non passa da nessun'altra parte. */
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const EC={name:'ECDH',namedCurve:'P-256'},casa=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 async function chiudi(pub,o){const k=await crypto.subtle.importKey('raw',un64(pub),EC,false,[]),e=await crypto.subtle.generateKey(EC,true,['deriveBits']),d=await crypto.subtle.deriveBits({name:'ECDH',public:k},e.privateKey,256),a=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',d),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
@@ -141,21 +151,22 @@ function avvisi(){
   if(st==='casa'){a.append(el('b','','Vuoi il numerino sull\'icona?'));ol(['In Safari premi il tasto Condividi.','Scegli «Aggiungi alla schermata Home».','Apri Gestione Spells dalla nuova icona, entra e torna qui in Messaggi.']);}
   else if(st==='no')a.append('Questo browser non può mandare avvisi.');
   else if(st==='off'){a.append(el('b','','Notifiche spente su questo telefono'));bt('Attiva notifiche','go',b=>{b.disabled=true;attiva(false).finally(()=>b.disabled=false);});}
-  else if(st==='chiave'){a.append(el('b','','Ultimo passaggio: la chiave su GitHub'));const l=el('a','','Apri GitHub');l.href='https://github.com/spells-gioco/spells-gioco.github.io/settings/secrets/actions/new';l.target='_blank';l.rel='noopener';
-    ol(['Premi «Copia la chiave». Non mandarla a nessuno, nemmeno in chat.',[l,'.'],['In «Name» scrivi ',el('b','','AVVISI_CHIAVE'),'.'],'In «Secret» incolla la chiave.','Premi «Add secret», torna qui e premi «Ho finito».']);
+  else if(st==='chiave'){a.append(el('b','','Ultimo passaggio: la chiave su Cloudflare'));const l=el('a','','Apri Cloudflare');l.href='https://dash.cloudflare.com/?to=/:account/workers/services/view/spells-avvisi/production/settings';l.target='_blank';l.rel='noopener';
+    ol(['Premi «Copia la chiave». Non mandarla a nessuno, nemmeno in chat.',[l,'.'],'In «Variables and Secrets» premi «Add».',['Tipo «Secret», nome ',el('b','','AVVISI_CHIAVE'),', valore: la chiave copiata.'],'Premi «Deploy», torna qui e premi «Ho finito».']);
     bt('Copia la chiave','go',async b=>{try{await navigator.clipboard.writeText(chiave);b.textContent='Copiata';}catch(_){prompt('Copia la chiave:',chiave);}});
     bt('Copia il nome','',async b=>{try{await navigator.clipboard.writeText('AVVISI_CHIAVE');b.textContent='Nome copiato';}catch(_){}});
     bt('Ho finito','',()=>{chiave='';avvisi.f='';drawM();});}
-  else{a.append(el('b','','Notifiche attive su questo telefono'),el('div','d','L\'avviso può arrivare con un po\' di ritardo.'));
-    bt('Mandami un avviso di prova','',b=>{b.disabled=true;db.ref('avvisi/prova').set(firebase.database.ServerValue.TIMESTAMP).then(()=>{b.textContent='Richiesto: chiudi il gestionale e aspetta';}).catch(()=>{b.disabled=false;$('err3').textContent='Non riuscito: riprova.';});});
-    bt('Rifai la chiave','',b=>{if(b.dataset.s){attiva(true);}else{b.dataset.s=1;b.textContent='Sicuro? Dovrai rimetterla su GitHub';}});}
+  else{a.append(el('b','','Notifiche attive su questo telefono'),el('div','d','Ti arriva un avviso appena un giocatore ti scrive.'));
+    bt('Mandami un avviso di prova','',b=>{b.disabled=true;b.textContent='Mando…';chiama('prova').then(ok=>{b.disabled=false;b.textContent=ok?'Avviso mandato':'Mandami un avviso di prova';$('err3').textContent=ok?'':'L\'avviso non è partito: controlla la chiave su Cloudflare.';});});
+    bt('Rifai la chiave','',b=>{if(b.dataset.s){attiva(true);}else{b.dataset.s=1;b.textContent='Sicuro? Dovrai rimetterla su Cloudflare';}});}
 }
 $('sG').onclick=()=>sez(false);$('sM').onclick=()=>sez(true);if(location.hash==='#messaggi')sez(true);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='messaggi')sez(true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawM();});
-const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{f(s.val());draw();drawM();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
+const arrG={};
+const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{arrG[p]=1;f(s.val());draw();drawM();elenco();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
 au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};M={};I={};V={};apri=null;const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
-  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});}});
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
 try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
 $('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
 $('auto').onchange=()=>act(db.ref('config/auto').set($('auto').checked));$('q').oninput=draw;$('out').onclick=()=>au.signOut();

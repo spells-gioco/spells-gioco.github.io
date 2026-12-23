@@ -50,7 +50,7 @@ au.onAuthStateChanged(async u=>{
   const up=()=>{if(loaded<3)loaded++;check();};
   ref('status/'+N.uid).on('value',s=>{const o=N.st;N.st=s.val();if(loaded>=3&&o!==N.st&&N.st==='ok')toast('Sei stato approvato: ora puoi giocare online!');up();});
   ref('config/auto').on('value',s=>{N.auto=s.val()===true;up();});
-  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();ntfOn();
+  ref('players/'+N.uid).on('value',s=>{N.me=s.val();up();});msgOn();ntfOn();sfOn();
 });
 let conn=false;ref('.info/connected').on('value',s=>{conn=s.val()===true;N.on=conn;if(!conn)onKey='';if(conn&&R0){presence();if(R0.open&&!R0.guest)showLobby(R0);}meOnline();bar();paint();});
 function check(){
@@ -101,6 +101,15 @@ let joinLink=(new URLSearchParams(location.search).get('p')||'').toUpperCase().m
 setInterval(()=>{if(joinLink)paint();},700);
 const esc=x=>clean(x);
 const avH=(o,u)=>okAv(o.av)?`<div class="av ph" style="background-image:url('${o.av}')"></div>`:`<div class="av" style="--h:${hueOf(clean(o.name))}">${MAGE_SVG}</div>`;
+/* elenco di tutti i giocatori approvati: serve per vedere anche chi è offline */
+let EL={},elT=0,elK='';
+const miniAv=a=>new Promise(r=>{if(!a||!/^data:/.test(a))return r(a);const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),m=Math.min(i.width,i.height);g.fillStyle='#2a1f55';g.fillRect(0,0,96,96);g.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);r(c.toDataURL('image/jpeg',.72));}catch(_){r(null);}};i.onerror=()=>r(null);i.src=a;});
+async function iscrivi(){ // la mia riga nell'elenco
+  const m=mine(),n=ntfSi(),k=m.name+(m.av||'').length+n;if(k===elK||!APG)return;elK=k;
+  try{const o={name:m.name,l:TS,n},a=await miniAv(m.av);if(okAv(a)&&a.length<16000)o.av=a;await ref('elenco/'+N.uid).set(o);}catch(_){elK='';}
+}
+function elCarica(f){if(!can()||(!f&&Date.now()-elT<45000))return;elT=Date.now();ref('elenco').orderByChild('l').limitToLast(80).get().then(s=>{EL=s.val()||{};hallPaint();}).catch(()=>{});}
+const chi=u=>hall.online[u]||EL[u];
 let hall={online:{},lobby:{}},hallOff=null;
 function hallOn(){ // elenco di chi è online e delle stanze aperte
   if(hallOff||!can())return;const a=ref('online'),b=ref('lobby');
@@ -111,7 +120,7 @@ const busy=()=>!R0?0:R0.guest?(G&&G.net&&G.over?0:1):R0.ch?2:0;
 const stOf=o=>o.t===1?1:o.t===2?2:0;
 const stT=['libero','in partita','in attesa'];
 function meOnline(){ // mi faccio vedere online
-  if(!conn||!can())return;const m=mine(),bz=busy(),k=JSON.stringify(m)+conn+bz;if(k===onKey)return;onKey=k;const p=ref('online/'+N.uid);p.onDisconnect().remove();p.set({...m,t:bz||TS}).catch(()=>{onKey='';});
+  if(!conn||!can())return;const m=mine(),bz=busy(),k=JSON.stringify(m)+conn+bz+(document.hidden&&!bz);if(k===onKey)return;onKey=k;const p=ref('online/'+N.uid);if(document.hidden&&!bz){p.remove().catch(()=>{});return;}iscrivi();p.onDisconnect().remove();p.set({...m,t:bz||TS}).catch(()=>{onKey='';});
 }
 function hallPaint(){
   {const lg=$('#olg');if(lg)lg.innerHTML=plGrid();}
@@ -120,7 +129,7 @@ function hallPaint(){
   e.innerHTML=L.length?L.map(([c,o])=>`<div class="oroom">${avH(o)}<div><b>${esc(o.name)}</b><small>${o.priv===true?IC('lock')+'stanza privata':'aspetta un avversario'}</small></div><button class="cdb" data-oj="${c}" type="button">${o.priv===true?'Bussa':'Entra'}</button></div>`).join(''):'<p class="hint ovuoto">Nessuna stanza libera in questo momento. Aprine una tu!</p>';
   $('#oRT').textContent=L.length?`Stanze libere adesso: ${L.length}`:'Stanze libere adesso';
   const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o);
-  $('#oOn').innerHTML=`<p>Giocatori online: tocca una foto per sfidare</p>${plGrid()}`;chWatch();
+  $('#oOn').innerHTML=`<p>Tocca una foto per sfidare</p>${plGrid()}`;chWatch();
 }
 /* ----- sfida diretta: una stanza privata riservata a un giocatore -----
    Il nome della stanza contiene la sigla dello sfidato: solo il suo gioco la riconosce e gli mostra l'invito. */
@@ -130,15 +139,19 @@ let chNo={},chT=0,chW={};
 function chWatch(){Object.keys(chW).forEach(u=>{const o=hall.online[u];if(!o)delete chW[u];else if(!stOf(o)){delete chW[u];SFX.turn();toast(clean(o.name)+' adesso è libero: puoi sfidarlo!');}});}
 function plGrid(){ // le foto di chi è online
   const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o&&o.name!==MRN).sort((a,b)=>stOf(a[1])-stOf(b[1])).slice(0,40);
-  return `<div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>libero</small></button></div>`;
+  const F=Object.entries(EL).filter(([u,o])=>u!==N.uid&&o&&o.name&&!hall.online[u]&&o.name!==MRN).sort((a,b)=>(b[1].l||0)-(a[1].l||0)).slice(0,60);
+  return `<p class="ogt on">Online</p><div class="ogrid">${P.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small></button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span><b>${MRN}</b><small>libero</small></button></div>${F.length?`<p class="ogt">Offline</p><div class="ogrid">${F.map(([u,o])=>`<button type="button" class="opl s3" data-opl="${u}" aria-label="${esc(o.name)}, offline">${avH(o)}<b>${esc(o.name)}</b><small>offline</small></button>`).join('')}</div>`:''}`;
 }
 const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h.includes('data-ox')?XB('Chiudi').replace('class="mx"','class="mx" data-sx="1"'):''}${h}</div>`;document.body.appendChild(d);};
 const unsheet=()=>document.querySelectorAll('#ochi,#olist,#omsg,#ontf').forEach(x=>x.remove());
-function plList(){sheet('olist',`<h2>Giocatori online</h2><p>Tocca una foto per sfidare.</p><div id="olg">${plGrid()}</div><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);}
+function plList(){elCarica();sheet('olist',`<h2>Giocatori</h2><p>Tocca una foto per sfidare.</p><div id="olg">${plGrid()}</div><button class="big" data-ox="1" type="button" style="opacity:.85">Chiudi</button>`);}
 function plAsk(u){ // ho toccato una foto
   const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>';
   if(u==='mr')return sheet('ochi',`<span class="av ph" style="background-image:url('${mrImg()}')"></span><h2>Sfidi Mr Processore?</h2><p>Gli arriva l'invito. Se accetta, si apre una stanza privata solo per voi due.</p><button class="big" data-osf="mr" type="button">Sfida Mr Processore</button>${no}`);
-  const o=hall.online[u];if(!o)return toast('Questo giocatore non è più online.');const n=esc(o.name),b=stOf(o);
+  if(!hall.online[u]&&EL[u]){const o=EL[u],n=esc(o.name);
+    return o.n&&CFG.w?sheet('ochi',`${avH(o)}<h2>${n} è offline</h2><p>Mandiamo un avviso sul suo telefono, anche a gioco chiuso. Tu resti in attesa: se accetta, la partita comincia da sola.</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`)
+      :sheet('ochi',`${avH(o)}<h2>${n} è offline</h2><p>Non ha le notifiche attive, quindi l'avviso non può arrivare. La sfida si può fare quando torna online.</p>${no.replace('Annulla','Ho capito')}`);}
+  const o=hall.online[u];if(!o)return toast('Questo giocatore non c\'è più.');const n=esc(o.name),b=stOf(o);
   if(b)return sheet('ochi',`${avH(o)}<h2>${n} è già impegnato</h2><p>${b===1?'Sta giocando un\'altra partita.':'Sta aspettando la risposta a un\'altra sfida.'}</p><button class="big" data-ow="${u}" type="button">Avvisami quando è libero</button>${no}`);
   sheet('ochi',`${avH(o)}<h2>Sfidi ${n}?</h2><p>Gli arriva l'invito. Se accetta, si apre una stanza privata solo per voi due.</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`);
 }
@@ -155,7 +168,7 @@ function chSee(){ // qualcuno mi ha sfidato?
   d.innerHTML=`<div>${avH(o)}<h2>${esc(o.name)} ti sfida!</h2><p>Uno contro uno, adesso.</p><button class="big" data-osa="1" type="button">Accetta la sfida</button><button class="big" data-osa="0" type="button" style="margin-top:8px;opacity:.85">Non ora</button></div>`;
   document.body.appendChild(d);SFX.turn();try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(_){}
 }
-function chAns(c,si,why){chNo[c]=1;chHide();if(si){unsheet();document.querySelectorAll('#xconf').forEach(x=>x.remove());if(R0){const o=R0;if(o.guest){o.left=true;ref('rooms/'+o.c+'/pres/'+N.uid).set('via').catch(()=>{});}else if(o.host){o.left=true;stopRoom();ref('rooms/'+o.c).remove().catch(()=>{});}}return joinRoom(c);}setTimeout(chSee,300);
+function chAns(c,si,why){chNo[c]=1;chHide();if(Object.keys(SFD).length){ref('sfide/'+N.uid).remove().catch(()=>{});SFD={};}if(si){unsheet();document.querySelectorAll('#xconf').forEach(x=>x.remove());if(R0){const o=R0;if(o.guest){o.left=true;ref('rooms/'+o.c+'/pres/'+N.uid).set('via').catch(()=>{});}else if(o.host){o.left=true;stopRoom();ref('rooms/'+o.c).remove().catch(()=>{});}}return joinRoom(c);}setTimeout(chSee,300);
   const q=ref('rooms/'+c+'/knock/'+N.uid);q.set({name:why||'#no',t:TS}).catch(()=>{});}
 async function mrAsk(){ // Mr Processore è il robot di casa: gioca dal telefono di chi lo sfida
   if(R0)leaveRoom();const my=++gid;
@@ -165,16 +178,39 @@ async function mrAsk(){ // Mr Processore è il robot di casa: gioca dal telefono
 async function challenge(u){
   unsheet();if(u==='mr'){return mrAsk();}
   if(hall.online[u]&&stOf(hall.online[u]))return plAsk(u);
-  const o=hall.online[u];if(!o)return onlineMenu('Questo giocatore non è più online.');
-  const w={u,name:clean(o.name)};if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u));
+  const o=chi(u);if(!o)return onlineMenu('Questo giocatore non c\'è più.');
+  const off=!hall.online[u],w={u,name:clean(o.name)};if(off)w.off=1;if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u));
+  const r=R0;if(!r||!r.ch)return;if(off)return sfAvvisa(r);
+  setTimeout(()=>{if(R0===r&&!r.guest)sfAvvisa(r);},7000); // è online ma non risponde: forse ha il telefono in tasca
 }
+/* avvisi immediati (Cloudflare) */
+async function chiama(tipo,o){if(!CFG.w)return false;try{const q=await fetch(CFG.w,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tipo,io:N.uid,token:await au.currentUser.getIdToken(),...o})});return (await q.json()).ok===true;}catch(_){return false;}}
+async function sfAvvisa(r){
+  const u=r.ch.u;if(!CFG.w)return;let ok=false;
+  try{const m={};m['sfide/'+u+'/'+N.uid]={name:clean(myName()),t:TS};m['sfidet/'+N.uid]=TS;await db.ref().update(m);ok=await chiama('sfida',{a:u});}catch(_){}
+  if(R0!==r||r.guest||!$('#oW'))return;
+  if(ok)$('#oW').textContent='Avviso mandato sul telefono di '+r.ch.name+'. Aspetto la sua risposta…';
+  else if(r.ch.off)$('#oW').textContent='Non sono riuscito ad avvisare '+r.ch.name+'. Riprova tra un minuto.';
+}
+/* qualcuno mi ha sfidato mentre non c'ero */
+let SFD={},sfOff=null;
+function sfOn(){if(sfOff)sfOff();const a=ref('sfide/'+N.uid),h=a.on('value',s=>{SFD=s.val()||{};},()=>{});sfOff=()=>a.off('value',h);}
+function sfPop(){
+  if(!can()||!hallOff||R0||KN||!$('#mAnch')||$('#modal').hidden||$('#splash')||document.querySelector('.osheet,#osfida,#nblock'))return;
+  if(!sfPop.t){sfPop.t=Date.now();return;}if(Date.now()-sfPop.t<4000)return; // prima do il tempo all'invito vero di comparire
+  const L=Object.entries(SFD).filter(([u,s])=>s&&s.t&&Date.now()-s.t<43200000).sort((a,b)=>b[1].t-a[1].t);if(!L.length)return;
+  const [u,s]=L[0],me='SF'+sig(N.uid)+'-';if(Object.entries(hall.lobby).some(([c,o])=>c.startsWith(me)&&o&&!chNo[c]))return;
+  ref('sfide/'+N.uid).remove().catch(()=>{});SFD={};
+  sheet('ochi',`${avH(chi(u)||{name:s.name})}<h2>${esc(s.name)} ti ha sfidato</h2><p>Era ${when(s.t)}, ma adesso non ti sta più aspettando.</p><button class="big" data-opl="${u}" type="button">Sfida tu</button><button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Chiudi</button>`);
+}
+setInterval(sfPop,1300);
 function chWait(r){const w=r.ch;
-  showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
-  clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},30000);}
+  showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">${w.off?'Resta su questa schermata: appena apre il gioco e accetta, la partita comincia da sola.':'Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.'}</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
+  clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},45000);}
 function chEnd(r,m){r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();onlineMenu(m);}
-const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
+const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo. Se è offline, gli mandiamo un avviso sul telefono.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita aspetta che rientri.</li></ul>`;
 function onlineMenu(msg){
-  const r=LS.getItem('spells_room');hallOn();
+  const r=LS.getItem('spells_room');hallOn();elCarica();
   showModal(`<h2>Gioca Online</h2>${msg?`<p class="hint" id="oMsg" style="color:#ffb3a8;min-height:0">${msg}</p>`:''}
   ${r?`<button class="big" id="oBackR" style="margin-bottom:12px">${IC('play')}Rientra nella tua partita</button>`:''}
   <button class="big" id="oFind">Cerca stanze</button><p id="oRT">Stanze libere adesso</p><div id="oRooms"></div>
@@ -269,7 +305,7 @@ setInterval(msgPop,900);
 const iOS=/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),casa=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const ntfOk='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),un64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 let APUB=null,APG=null,ntfOff=null;
-function ntfOn(){if(ntfOff)ntfOff();const a=ref('avvisi/pub'),h=a.on('value',s=>{APUB=s.val();ntfRinnova();},()=>{}),b=ref('avvisi/pg/'+N.uid),h2=b.on('value',s=>{APG=s.val()||{};ntfRinnova();},()=>{});ntfOff=()=>{a.off('value',h);b.off('value',h2);};}
+function ntfOn(){if(ntfOff)ntfOff();const a=ref('avvisi/pub'),h=a.on('value',s=>{APUB=s.val();ntfRinnova();},()=>{}),b=ref('avvisi/pg/'+N.uid),h2=b.on('value',s=>{APG=s.val()||{};ntfRinnova();if(N.uid&&can())iscrivi();},()=>{});ntfOff=()=>{a.off('value',h);b.off('value',h2);};}
 const ntfSi=()=>ntfOk&&Notification.permission==='granted'&&!!(APG&&APG.s)&&LS.getItem('spells_ntf_pub')===APUB;
 async function chiudi(pub,o){const EC={name:'ECDH',namedCurve:'P-256'},k=await crypto.subtle.importKey('raw',un64(pub),EC,false,[]),e=await crypto.subtle.generateKey(EC,true,['deriveBits']),d=await crypto.subtle.deriveBits({name:'ECDH',public:k},e.privateKey,256),a=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',d),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
   return [b64(await crypto.subtle.exportKey('raw',e.publicKey)),b64(iv),b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},a,new TextEncoder().encode(JSON.stringify(o))))].join('.');}
@@ -277,21 +313,21 @@ async function ntfIscrivi(){
   const reg=await navigator.serviceWorker.register('gestione-sw.js');await navigator.serviceWorker.ready;
   const o=await reg.pushManager.getSubscription();if(o)await o.unsubscribe();
   const s=(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(APUB)})).toJSON();
-  LS.setItem('spells_ntf_pub',APUB);await ref('avvisi/pg/'+N.uid+'/s').set(await chiudi(APUB,{endpoint:s.endpoint,keys:s.keys}));
+  LS.setItem('spells_ntf_pub',APUB);elK='';await ref('avvisi/pg/'+N.uid+'/s').set(await chiudi(APUB,{endpoint:s.endpoint,keys:s.keys}));
 }
 function ntfRinnova(){ // il team ha rifatto la chiave: mi riscrivo da solo
   if(ntfRinnova.b||!ntfOk||!APUB||!APG||!N.me||Notification.permission!=='granted'||!LS.getItem('spells_ntf_pub')||ntfSi())return;ntfRinnova.b=1;ntfIscrivi().catch(()=>{});}
 async function ntfAttiva(b){
   const e=$('#nfE');b.disabled=true;
   try{const p=await Notification.requestPermission();if(p!=='granted'){e.textContent='Le notifiche sono bloccate per Spells: puoi accenderle dalle impostazioni del telefono.';b.disabled=false;return;}
-    b.textContent='Attivo…';await ntfIscrivi();document.querySelectorAll('#ontf').forEach(x=>x.remove());toast('Notifiche attive: ti avvisiamo quando il team risponde.');if($('#oNtf'))$('#oNtf').remove();
+    b.textContent='Attivo…';await ntfIscrivi();document.querySelectorAll('#ontf').forEach(x=>x.remove());toast('Notifiche attive: ti avvisiamo per le sfide e le risposte del team.');if($('#oNtf'))$('#oNtf').remove();
   }catch(_){e.textContent='Non riesco ad attivarle adesso. Riprova tra poco.';b.disabled=false;b.textContent='Attiva le notifiche';}
 }
 const ntfPuo=()=>!!APUB&&!!N.me&&!!APG&&!ntfSi()&&(ntfOk?Notification.permission!=='denied':iOS&&!casa);
 function ntfChiedi(){
   LS.setItem('spells_ntf',String(Date.now()));const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Non ora</button>';
-  if(ntfOk)return sheet('ontf',`<h2>Vuoi le notifiche?</h2><p>Quando il team di Spells ti risponde, ti arriva un avviso sul telefono, anche a gioco chiuso.</p><p id="nfE" role="alert" style="color:#ffb3a8"></p><button class="big" id="nfGo" type="button">Attiva le notifiche</button>${no}`);
-  sheet('ontf',`<h2>Vuoi le notifiche?</h2><p>Quando il team di Spells ti risponde, ti arriva un avviso. Sull'iPhone serve prima l'icona di Spells sulla schermata Home:</p><ol><li>Premi il tasto <b>Condividi</b> di Safari.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li><li>Apri Spells dalla nuova icona: ritrovi il tuo giocatore e attivi le notifiche.</li></ol><p style="font-size:13px;color:#d8ccaa">Se non lo ritrovi, usa il codice di recupero: <b style="color:#ffe08a;white-space:nowrap">${recShow(recCode())}</b></p><p id="nfE" role="alert" style="color:#ffb3a8"></p><button class="big" data-ox="1" type="button">Ho capito</button>`);
+  if(ntfOk)return sheet('ontf',`<h2>Vuoi le notifiche?</h2><p>Ti arriva un avviso quando un giocatore ti sfida o quando il team ti risponde, anche a gioco chiuso.</p><p id="nfE" role="alert" style="color:#ffb3a8"></p><button class="big" id="nfGo" type="button">Attiva le notifiche</button>${no}`);
+  sheet('ontf',`<h2>Vuoi le notifiche?</h2><p>Ti arriva un avviso quando un giocatore ti sfida o quando il team ti risponde. Sull'iPhone serve prima l'icona di Spells sulla schermata Home:</p><ol><li>Premi il tasto <b>Condividi</b> di Safari.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li><li>Apri Spells dalla nuova icona: ritrovi il tuo giocatore e attivi le notifiche.</li></ol><p style="font-size:13px;color:#d8ccaa">Se non lo ritrovi, usa il codice di recupero: <b style="color:#ffe08a;white-space:nowrap">${recShow(recCode())}</b></p><p id="nfE" role="alert" style="color:#ffb3a8"></p><button class="big" data-ox="1" type="button">Ho capito</button>`);
   ponte();
 }
 async function ponte(){ // preparo il passaggio del giocatore verso l'icona: vale un'ora, una volta sola
@@ -320,7 +356,7 @@ async function msgSend(){
   u['msg/'+N.uid+'/'+id]={da:'g',k:msgScreen.k,x,t:TS};u['msgi/'+N.uid+'/g']=TS;u['avvisi/tot']=firebase.database.ServerValue.increment(1);u['avvisi/t']=TS;
   let ok=0;for(let i=0;i<3&&!ok;i++){try{await db.ref().update(u);ok=1;}catch(_){await new Promise(r=>setTimeout(r,500+500*i));}} // se due scrivono nello stesso istante, riprovo
   if($('#msGo')){$('#msGo').disabled=false;$('#msGo').textContent='Invia';}
-  if(ok){msgSend.t=Date.now();if($('#msX'))$('#msX').value='';toast('Messaggio mandato al team!');const w=$('#msW');if(w)w.scrollIntoView({block:'center',behavior:'smooth'});}else if($('#msE'))$('#msE').textContent='Non sono riuscito a mandarlo. Riprova tra poco.';
+  if(ok){chiama('msg',{k:msgScreen.k});msgSend.t=Date.now();if($('#msX'))$('#msX').value='';toast('Messaggio mandato al team!');const w=$('#msW');if(w)w.scrollIntoView({block:'center',behavior:'smooth'});}else if($('#msE'))$('#msE').textContent='Non sono riuscito a mandarlo. Riprova tra poco.';
 }
 
 /* ----- stanza ----- */
@@ -565,7 +601,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>plAsk(e.dataset.opl))||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>{const u=e.dataset.opl;if(e.closest('#ochi'))unsheet();plAsk(u);})||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',e=>{e.disabled=true;createRoom();})||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -575,7 +611,7 @@ const css=document.createElement('style');css.textContent=`
 #ntoast.on{transform:translate(-50%,0);opacity:1}
 .osheet,#osfida{position:fixed;inset:0;z-index:95;background:rgba(6,3,16,.78);display:flex;align-items:center;justify-content:center;padding:20px}.osheet>div,#osfida>div{width:100%;max-width:360px;box-sizing:border-box;text-align:center;background:linear-gradient(#33246b,#1a1138);border:2px solid #ffd166;border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(255,200,80,.4);color:#f1e3b8}#ontf ol{text-align:left;padding-left:22px;margin:10px 0 14px;line-height:1.45}#ontf li{margin:0 0 7px}#ontf li b{color:#ffe08a}#omsg>div,#ontf>div{max-height:84vh;overflow-y:auto}#omsg .ms{margin:10px 0 14px}#ochi .av,#osfida .av,.ochw .av{display:block;width:92px;height:92px;margin:0 auto 10px;font-size:34px;border-radius:50%;background-size:cover;border:2px solid #e9c46a}
 .osheet h2,#osfida h2{color:#ffe08a;font:700 22px Cinzel,Georgia,serif;margin:0 0 6px}.osheet{z-index:92}#osfida{z-index:96}#olist>div{max-height:84vh;overflow-y:auto}
-.ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}
+.ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}.opl.s3{border-color:#4a4070}.opl.s3 .av{border-color:#77709a;filter:grayscale(.85) brightness(.75)}.opl.s3 b{color:#c9c0dc}.opl.s3 small{color:#9d95b8}.ogt{display:flex;align-items:center;gap:7px;font-weight:600;color:#b7b0cc!important;margin:12px 0 4px!important;text-align:left}.ogt::before{content:'';width:10px;height:10px;border-radius:50%;background:#77709a}.ogt.on{color:#8fe3b4!important}.ogt.on::before{background:#3cc47a}
 .oinv{background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;margin:12px 0 16px}.oinv b{display:block;color:#ffe08a;font-size:16px}.oinv span{display:block;font-size:13px;color:#d8ccaa;margin:2px 0 10px}.oinv .pbtns{margin:0}
 .omazzo{background:#fff;border-radius:14px;padding:8px 12px 14px;margin:0 0 12px;text-align:center;border:2px solid #e9c46a}.omazzo img{display:block;width:100%;height:auto}.omazzo b{display:block;color:#2a1a52;font-size:19px;line-height:1.2;margin:6px 0 2px}.omazzo span{display:block;text-wrap:balance;color:#4a4060;font-size:14px;margin:0 0 10px}
 #oScrivi{position:relative}
@@ -599,6 +635,7 @@ const css=document.createElement('style');css.textContent=`
 #oOpen:disabled,#oRe:disabled{opacity:.45}#modal .hint a{color:#ffe08a}`;document.head.appendChild(css);
 if(ntfOk)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='messaggi'&&msNew()&&!R0&&!KN&&ui.menu){msgPop.t=0;msgPop();}});
 if(PK)try{history.replaceState(null,'',location.pathname);}catch(_){}
+document.addEventListener('visibilitychange',()=>{onKey='';meOnline();if(!document.hidden){elT=0;}});
 // il menu può essere già sullo schermo quando questo file si carica
 if($('#mAnch')&&!$('#oOpen'))startMenu();else if($('#pSave')&&!$('#rcIn'))profileScreen(ui.pedit);
 })();
