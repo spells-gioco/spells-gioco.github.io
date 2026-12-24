@@ -155,6 +155,10 @@ const chi=u=>hall.online[u]||EL[u];
 /* creatori del gioco: li nomina il gestore, che dà a ciascuno una carta limitata. Accettano sempre la sfida:
    se il creatore non c'è gioca il suo mago (il computer). La pagina Privacy dice che in alcuni casi il gioco gioca in automatico. */
 let CR={},crOff=null;const isCr=u=>LC.includes(CR[u]);
+/* di notte i creatori vanno offline come gli altri: dall'una, e tornano tra le 9:30 e le 10. Se uno è collegato davvero resta online */
+const minR=t=>{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t)).split(':');return p[0]*60+ +p[1];};
+const notte=(u,t)=>{const m=minR(t);return m>=60&&m<570+15*(Object.keys(CR).filter(isCr).sort().indexOf(u)%3);};
+const crSv=u=>isCr(u)&&(!!hall.online[u]||!notte(u,Date.now()));
 const CRT='Accetta sempre la sfida: la partita comincia tra poco.';
 const crB=u=>isCr(u)?`<i class="crb">Creatore</i>`:'',crN=u=>isCr(u)?'<p class="crn">Creatore del gioco</p>':'';
 function crOn(){if(crOff)return;const a=ref('creatori'),h=a.on('value',s=>{CR=s.val()||{};const c=CR[N.uid];if(setCreatore(c)){if(ui.crC)toast('Sei un creatore del gioco! Hai la carta limitata del Mago '+INFO[ui.crC].name+'.');if($('#mAnch'))startMenu();}hallPaint();},()=>{crOff=null;});crOff=()=>a.off('value',h);}
@@ -175,6 +179,7 @@ let ciT=0;function ciSono(){
 function meOnline(){ // mi faccio vedere online
   if(!conn||!can())return;const m=mine(),bz=busy(),k=JSON.stringify(m)+conn+bz+(document.hidden&&!bz);if(k===onKey)return;onKey=k;const p=ref('online/'+N.uid);if(document.hidden&&!bz){p.remove().catch(()=>{});return;}iscrivi();p.onDisconnect().remove();p.set({...m,t:bz||TS}).catch(()=>{onKey='';});
 }
+setInterval(()=>{if(!document.hidden&&($('#oOn')||$('#olg')))hallPaint();},60000);
 function hallPaint(){
   {const lg=$('#olg');if(lg)lg.innerHTML=plGrid();}
   const e=$('#oRooms');if(!e||hallPaint.busy){chWatch();return;}
@@ -198,10 +203,10 @@ function plGrid(){ // le foto di chi è online
   const visti=new Set(),segno=u=>EL[u]&&EL[u].p,solo=u=>{const p=segno(u);if(!p)return true;if(visti.has(p))return false;visti.add(p);return true;}; // un giocatore che ha cambiato telefono si vede una volta sola
   solo(N.uid);const P=Object.entries(hall.online).filter(([u,o])=>u!==N.uid&&o&&o.name!==MRN).sort((a,b)=>stOf(a[1])-stOf(b[1])).slice(0,40);
   const F=Object.entries(EL).filter(([u,o])=>u!==N.uid&&o&&o.name&&!hall.online[u]&&o.name!==MRN).sort((a,b)=>(b[1].l||0)-(a[1].l||0)).slice(0,60);
-  const C=Object.keys(CR).filter(u=>u!==N.uid&&isCr(u)&&chi(u)&&chi(u).name!==MRN).sort((a,b)=>!!hall.online[b]-!!hall.online[a]||((EL[b]||{}).l||0)-((EL[a]||{}).l||0)).filter(solo).sort((a,b)=>clean(chi(a).name).localeCompare(clean(chi(b).name))),nC=([u])=>!isCr(u);
+  const C=Object.keys(CR).filter(u=>u!==N.uid&&crSv(u)&&chi(u)&&chi(u).name!==MRN).sort((a,b)=>!!hall.online[b]-!!hall.online[a]||((EL[b]||{}).l||0)-((EL[a]||{}).l||0)).filter(solo).sort((a,b)=>clean(chi(a).name).localeCompare(clean(chi(b).name))),nC=([u])=>!crSv(u);
   const Pn=P.filter(nC).filter(([u])=>solo(u)),Fn=F.filter(nC).filter(([u])=>solo(u));
-  const cH=C.length?`<p class="ogt cr">Creatori del gioco</p><div class="ogrid">${C.map(u=>{const o=chi(u);return `<button type="button" class="opl cr s0" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, creatore del gioco">${avH(o)}${cpO(u)}${crB(u)}<b>${esc(o.name)}</b><small>sempre online</small>${cnO(u)}</button>`;}).join('')}</div>`:'';
-  return `${cH}<p class="ogt on">Online</p><div class="ogrid">${Pn.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}${cpO(u)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small>${cnO(u)}</button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span>${cpO('mr')}<b>${MRN}</b><small>libero</small>${cnO('mr')}</button></div>${Fn.length?`<p class="ogt">Offline</p><div class="ogrid">${Fn.map(([u,o])=>`<button type="button" class="opl s3" data-opl="${u}" aria-label="${esc(o.name)}, offline">${avH(o)}${cpO(u)}<b>${esc(o.name)}</b><small>offline</small>${cnO(u)}</button>`).join('')}</div>`:''}`;
+  const cH=C.length?`<p class="ogt cr">Creatori del gioco</p><div class="ogrid">${C.map(u=>{const o=chi(u);return `<button type="button" class="opl cr s0" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, creatore del gioco">${avH(o)}${cpO(u)}${crB(u)}<b>${esc(o.name)}</b><small>libero</small>${cnO(u)}</button>`;}).join('')}</div>`:'';
+  return `${cH}<p class="ogt on">Online</p><div class="ogrid">${Pn.map(([u,o])=>`<button type="button" class="opl s${stOf(o)}" data-opl="${u}" aria-label="Sfida ${esc(o.name)}, ${stT[stOf(o)]}">${avH(o)}${cpO(u)}<b>${esc(o.name)}</b><small>${stT[stOf(o)]}</small>${cnO(u)}</button>`).join('')}<button type="button" class="opl s0" data-opl="mr" aria-label="Sfida Mr Processore, libero"><span class="av ph" style="background-image:url('${mrImg()}')"></span>${cpO('mr')}<b>${MRN}</b><small>libero</small>${cnO('mr')}</button></div>${Fn.length?`<p class="ogt">Offline</p><div class="ogrid">${Fn.map(([u,o])=>`<button type="button" class="opl s3" data-opl="${u}" aria-label="${esc(o.name)}, offline">${avH(o)}${cpO(u)}${crB(u)}<b>${esc(o.name)}</b><small>offline</small>${cnO(u)}</button>`).join('')}</div>`:''}`;
 }
 const sheet=(id,h)=>{const x=$('#'+id);if(x)x.remove();const d=document.createElement('div');d.id=id;d.className='osheet';d.setAttribute('role','dialog');d.innerHTML=`<div>${h.includes('data-ox')?XB('Chiudi').replace('class="mx"','class="mx" data-sx="1"'):''}${h}</div>`;document.body.appendChild(d);};
 const unsheet=()=>document.querySelectorAll('#ochi,#olist,#omsg,#ontf,#ocl').forEach(x=>x.remove());
@@ -209,7 +214,7 @@ function plList(){elCarica();sheet('olist',`<h2>Giocatori</h2><p>Tocca una foto 
 function plAsk(u){ // ho toccato una foto
   const no='<button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>';
   if(u==='mr')return sheet('ochi',`<span class="av ph" style="background-image:url('${mrImg()}')"></span><h2>Sfidi Mr Processore?</h2><p>Gli arriva l'invito. Se accetta, si apre una stanza privata solo per voi due.</p><button class="big" data-osf="mr" type="button">Sfida Mr Processore</button>${no}`);
-  if(isCr(u)){const o=chi(u);if(!o)return;const n=esc(o.name);return sheet('ochi',`${avH(o)}<h2>Sfidi ${n}?</h2>${crN(u)}<p>${CRT}</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`);}
+  if(crSv(u)){const o=chi(u);if(!o)return;const n=esc(o.name);return sheet('ochi',`${avH(o)}<h2>Sfidi ${n}?</h2>${crN(u)}<p>${CRT}</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`);}
   if(!hall.online[u]&&EL[u]){const o=EL[u],n=esc(o.name);
     return o.n&&CFG.w?sheet('ochi',`${avH(o)}<h2>${n} è offline</h2><p>Mandiamo un avviso sul suo telefono, anche a gioco chiuso. Tu resti in attesa: se accetta, la partita comincia da sola.</p><button class="big" data-osf="${u}" type="button">Sfida ${n}</button>${no}`)
       :sheet('ochi',`${avH(o)}<h2>${n} è offline</h2><p>Non ha le notifiche attive, quindi l'avviso non può arrivare. La sfida si può fare quando torna online.</p>${no.replace('Annulla','Ho capito')}`);}
@@ -248,9 +253,9 @@ function crMago(w){gid++;ui.amic=!!w.am;mrGo({name:clean(w.name),av:okAv(w.av)?w
 function crCede(r){if(R0!==r||r.guest)return;const w=r.ch;r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();crMago(w);}
 async function challenge(u,am){
   unsheet();ui.amic=!!am;if(u==='mr'){return mrAsk();}
-  if(!isCr(u)&&hall.online[u]&&stOf(hall.online[u]))return plAsk(u);
+  if(!crSv(u)&&hall.online[u]&&stOf(hall.online[u]))return plAsk(u);
   const o=chi(u);if(!o)return onlineMenu('Questo giocatore non c\'è più.');
-  const off=!hall.online[u],w={u,name:clean(o.name)};if(am)w.am=1;if(off)w.off=1;if(isCr(u))w.cr=CR[u];if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u),am);
+  const off=!hall.online[u],w={u,name:clean(o.name)};if(am)w.am=1;if(off)w.off=1;if(crSv(u))w.cr=CR[u];if(okAv(o.av))w.av=o.av;LS.setItem('spells_sfida',JSON.stringify(w));await createRoom('SF'+sig(u),am);
   const r=R0;if(!r||!r.ch)return;if(w.cr){crTempo(r,u);if(hall.online[u])setTimeout(()=>{if(R0===r&&!r.guest&&!r.crNo)sfAvvisa(r);},7000);else sfAvvisa(r);return;}if(off)return sfAvvisa(r);
   setTimeout(()=>{if(R0===r&&!r.guest)sfAvvisa(r);},7000); // è online ma non risponde: forse ha il telefono in tasca
 }
@@ -272,7 +277,7 @@ function sfPop(){
   const L=Object.entries(SFD).filter(([u,s])=>s&&s.t&&Date.now()-s.t<43200000).sort((a,b)=>b[1].t-a[1].t);if(!L.length)return;
   const [u,s]=L[0],me='SF'+sig(N.uid)+'-';if(Object.entries(hall.lobby).some(([c,o])=>c.startsWith(me)&&o&&!chNo[c]))return;
   ref('sfide/'+N.uid).remove().catch(()=>{});SFD={};
-  sheet('ochi',`${avH(chi(u)||{name:s.name})}<h2>${esc(s.name)} ti ha sfidato</h2><p>${isCr(N.uid)?`Era ${when(s.t)}: al tuo posto ha giocato il tuo mago.`:`Era ${when(s.t)}, ma adesso non ti sta più aspettando.`}</p><button class="big" data-opl="${u}" type="button">Sfida tu</button><button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Chiudi</button>`);
+  sheet('ochi',`${avH(chi(u)||{name:s.name})}<h2>${esc(s.name)} ti ha sfidato</h2><p>${isCr(N.uid)&&!notte(N.uid,s.t)?`Era ${when(s.t)}: al tuo posto ha giocato il tuo mago.`:`Era ${when(s.t)}, ma adesso non ti sta più aspettando.`}</p><button class="big" data-opl="${u}" type="button">Sfida tu</button><button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Chiudi</button>`);
 }
 setInterval(sfPop,1300);
 function chWait(r){const w=r.ch;
@@ -280,7 +285,7 @@ function chWait(r){const w=r.ch;
   showModal(`<h2>Sfida inviata</h2><div class="ochw">${avH(w)}<b>${esc(w.name)}</b></div><p class="hint nwait" id="oW">Aspetto la sua risposta…</p><div id="oKn"></div><p class="hint">${w.off?'Resta su questa schermata: appena apre il gioco e accetta, la partita comincia da sola.':'Sul suo schermo è comparso il tuo invito. Se accetta, la partita comincia da sola.'}</p><button class="big" id="oLeave" style="opacity:.85">Annulla la sfida</button>`);
   clearTimeout(chT);chT=setTimeout(()=>{if(R0===r&&!r.guest&&$('#oW'))$('#oW').textContent=w.name+' non risponde ancora: forse ha il telefono in tasca.';},45000);}
 function chEnd(r,m){if(r.ch&&r.ch.cr){if(!r.crNo){r.crNo=1;r.crT=Math.min(r.crT||1/0,Date.now()+4000+Math.random()*8000);}return;}r.left=true;ref('rooms/'+r.c).remove().catch(()=>{});LS.removeItem('spells_room');LS.removeItem('spells_open');stopRoom();onlineMenu(m);}
-const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo. Se è offline, gli mandiamo un avviso sul telefono.</li><li><b>I creatori del gioco</b> sono sempre online e accettano sempre la sfida: la partita comincia entro due minuti.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita si ferma. Nelle partite a punti chi resta fuori più di 5 minuti perde.</li><li><b>A punti o amichevole:</b> lo sceglie chi sfida o chi apre la stanza. L'amichevole non cambia la classifica.</li></ul>`;
+const HOW=`<ul><li><b>Tocca la foto</b> di chi è online: gli arriva la tua sfida e, se accetta, giocate subito in una stanza privata. Se è già impegnato, te lo diciamo. Se è offline, gli mandiamo un avviso sul telefono.</li><li><b>I creatori del gioco</b> quando sono online accettano sempre la sfida: la partita comincia entro due minuti.</li><li><b>Apri una stanza</b> e aspetta: gli altri la vedono e il primo che entra gioca contro di te.</li><li><b>Stanza privata:</b> la accendi con un tocco. Nessuno entra da solo: chi vuole giocare bussa, tu vedi il suo nome e decidi.</li><li><b>Cerca stanze</b> per vedere quelle libere. Con il lucchetto devi bussare.</li><li>Durante la partita chi ha aperto la stanza tiene il gioco aperto: se esce, la partita si ferma. Nelle partite a punti chi resta fuori più di 5 minuti perde.</li><li><b>A punti o amichevole:</b> lo sceglie chi sfida o chi apre la stanza. L'amichevole non cambia la classifica.</li></ul>`;
 let podT=0,POD={};async function podio(){ // coppe dei primi tre anche sulle foto dei giocatori online
   if(Date.now()-podT<120000)return;podT=Date.now();try{await clDati('sempre');hallPaint();}catch(_){}
 }

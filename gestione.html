@@ -51,8 +51,11 @@ const chiede=k=>!!P[k]&&/^CHIEDE-CODICE/.test(P[k].dev||''); // ha scritto allo 
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 const err=()=>{$('err2').textContent='Operazione non riuscita: controlla la linea e riprova.';};
 const act=pr=>{$('err2').textContent='';arm=null;pr.catch(err);draw();};
+/* un giocatore = un codice: se ha più telefoni si vede solo l'ultimo usato, e blocco o eliminazione valgono per tutti */
+const gemelli=k=>P[k]&&P[k].rec?Object.keys(P).filter(x=>x!==k&&!chiede(x)&&P[x].rec===P[k].rec):[];
+const vecchia=k=>gemelli(k).some(x=>(P[x].last||0)>(P[k].last||0)||((P[x].last||0)===(P[k].last||0)&&x>k));
 function draw(){
-  const u=Object.keys(P).filter(k=>!chiede(k)),n={attesa:0,ok:0,no:0};u.forEach(k=>n[stato(k)]++);
+  const u=Object.keys(P).filter(k=>!chiede(k)&&!vecchia(k)),n={attesa:0,ok:0,no:0};u.forEach(k=>n[stato(k)]++);
   $('tabs').replaceChildren(...[['attesa','In attesa'],['ok','Approvati'],['no','Bloccati'],['tutti','Tutti']].map(([k,t])=>{const b=el('button',tab===k?'on':'',`${t} (${k==='tutti'?u.length:n[k]})`);b.dataset.tab=k;b.onclick=()=>{tab=k;arm=null;draw();};return b;}));
   const q=$('q').value.trim().toLowerCase();
   const l=u.filter(k=>(tab==='tutti'||stato(k)===tab)&&String(P[k].name).toLowerCase().includes(q)).sort((a,b)=>(P[b].t||0)-(P[a].t||0));
@@ -63,9 +66,9 @@ function card(k){
   const i=el('div');i.append(el('div','nm',p.name),el('div','d',(p.g==='f'?'Maga':'Mago')+' · '+(p.dev||'dispositivo sconosciuto')),el('div','d','Iscritto: '+quando(p.t)),el('div','d','Ultimo accesso: '+quando(p.last)));
   if(CR[k])i.append(el('div','cre','Creatore del gioco, carta: '+(CRN[CR[k]]||'Mago Rosso')));
   if(p.from)i.append(el('div','d','Recuperato con il codice '+p.from+' (cambio telefono)'));
-  const gem=p.rec?Object.keys(P).filter(x=>x!==k&&P[x].rec===p.rec):[];
-  if(gem.length)i.append(el('div','d',gem.some(x=>(P[x].last||0)>(p.last||0))?'Vecchio telefono dello stesso giocatore (stesso codice). Puoi eliminarlo: i punti restano, ma da quel telefono dovrà rimettere il codice.':'Stesso giocatore su un altro telefono (stesso codice): questo è l\'ultimo usato.'));
-  const same=Object.keys(P).filter(x=>x!==k&&!gem.includes(x)&&!chiede(x)&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
+  const gem=gemelli(k),tutti=[k,...gem];
+  if(gem.length)i.append(el('div','d','Lo usa su '+tutti.length+' dispositivi con lo stesso codice.'));
+  const same=Object.keys(P).filter(x=>x!==k&&!gem.includes(x)&&!vecchia(x)&&!chiede(x)&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
   if(same.length)i.append(el('div','d','Attenzione: '+(same.some(x=>stato(x)==='no')?'c\'è un giocatore bloccato con lo stesso nome':'c\'è un altro giocatore con lo stesso nome')));
   
   t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
@@ -74,8 +77,8 @@ function card(k){
     cp.onclick=async()=>{const v=p.rec.replace(/(.{4})(?=.)/g,'$1-');try{await navigator.clipboard.writeText(v);copiato=k;cp.textContent='Copiato!';setTimeout(()=>{if(copiato===k){copiato='';document.querySelectorAll('[data-copia="'+k+'"]').forEach(e=>e.textContent='Copia');}},2500);}catch(_){prompt('Copia questo codice:',v);}};
     r.append(cp);c.append(r);}
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
-  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'+(CR[k]&&!gem.length?' Attenzione: è un creatore del gioco, perde anche il titolo e la sua carta.':'')));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(p.rec&&!Object.keys(P).some(x=>x!==k&&P[x].rec===p.rec))m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;if(EL&&EL[k]&&!EL[k].p){const z=gem.find(x=>EL[x]&&EL[x].p);if(z)m['elenco/'+k+'/p']=EL[z].p;}act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
-  else{if(s!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};m['status/'+k]='no';act(db.ref().update(m));});bt('Elimina','del',()=>{arm=k;draw();});}
+  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'+(CR[k]?' Attenzione: è un creatore del gioco, perde anche il titolo e la sua carta.':'')));bt('Sì, elimina','del',()=>{const m={};tutti.forEach(x=>{m['players/'+x]=null;m['status/'+x]=null;if(CR[x])m['creatori/'+x]=null;if(M[x])m['msg/'+x]=null;if(I[x])m['msgi/'+x]=null;if(V.pg&&V.pg[x])m['avvisi/pg/'+x]=null;});if(p.rec)m['rec/'+p.rec]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
+  else{if(s!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>{const m={};tutti.forEach(x=>m['status/'+x]='ok');act(db.ref().update(m));});if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};tutti.forEach(x=>m['status/'+x]='no');act(db.ref().update(m));});bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
 /* ----- messaggi ----- */
@@ -113,7 +116,7 @@ function conv(){
   const go=el('button','go','Rispondi');go.style.width='100%';
   go.onclick=()=>{const t=x.value.trim();if(!t)return;go.disabled=true;$('err3').textContent='';const T=firebase.database.ServerValue.TIMESTAMP,m={},k=(L.filter(q=>q.da==='g').at(-1)||L.at(-1)).k;m['msg/'+u+'/'+db.ref('msg/'+u).push().key]={da:'t',k,x:t,t:T};m['msgi/'+u+'/t']=T;m['msgi/'+u+'/la']=T;if(V.pg&&V.pg[u]&&V.pg[u].s)m['avvisi/pg/'+u+'/r']=T;x.value='';
     db.ref().update(m).then(()=>chiama('risposta',{a:u})).catch(()=>{$('err3').textContent='Risposta non mandata: controlla la linea e riprova.';const y=$('mc').querySelector('textarea');if(y&&!y.value)y.value=t;}).finally(()=>{go.disabled=false;const g=$('mc').querySelector('.go');if(g)g.disabled=false;});};
-  const aiu=[];if(chiede(u)){const s=String(P[u].name).trim().toLowerCase(),Z=Object.keys(P).filter(k=>!chiede(k)&&P[k].rec&&String(P[k].name).trim().toLowerCase()===s),d=el('div','cre');d.style.cssText='display:block;padding:12px;margin:10px 0;line-height:1.4';
+  const aiu=[];if(chiede(u)){const s=String(P[u].name).trim().toLowerCase(),Z=Object.keys(P).filter(k=>!chiede(k)&&!vecchia(k)&&P[k].rec&&String(P[k].name).trim().toLowerCase()===s),d=el('div','cre');d.style.cssText='display:block;padding:12px;margin:10px 0;line-height:1.4';
     d.append(el('div','',Z.length?'È davvero lui? Nome e punti li vedono tutti: se hai un dubbio, sentilo a voce.':'Nessun giocatore si chiama proprio così: cercalo tra i giocatori.'));
     Z.forEach(k=>{const cr=!!CR[k],q=el('button','','Sì, è lui: manda il codice'),w=el('div','',(cr?'CREATORE DEL GIOCO: ':'')+P[k].name+', '+(P[k].dev||'dispositivo sconosciuto')+', ultimo accesso '+quando(P[k].last));w.style.cssText='font-weight:500;margin-top:10px';q.type='button';q.dataset.cod=k;q.style.cssText='width:100%;margin-top:6px';
       q.onclick=()=>{x.value='Ciao '+P[k].name+'! Il tuo codice di recupero è '+P[k].rec.replace(/(.{4})(?=.)/g,'$1-')+'. Non darlo a nessuno.';codVoce=null;go.onclick();};d.append(w);
@@ -139,11 +142,22 @@ function approvaTutti(){
 }
 /* i creatori sono fissi: se uno cambia telefono con il suo codice, il titolo lo segue da solo */
 function creaSegue(){
-  const m={};for(const v of Object.keys(CR)){const a=P[v];if(!a||!a.rec||S[v]==='no')continue;for(const k of Object.keys(P))if(k!==v&&!CR[k]&&!chiede(k)&&P[k].rec===a.rec&&S[k]==='ok')m['creatori/'+k]=CR[v];}
+  const m={};for(const v of Object.keys(CR)){const a=P[v];if(!a||!a.rec||S[v]==='no')continue;for(const k of Object.keys(P))if(k!==v&&!CR[k]&&!chiede(k)&&!vecchia(k)&&P[k].rec===a.rec&&S[k]==='ok')m['creatori/'+k]=CR[v];}
   const f=Object.keys(m).sort().join();if(!f||f===crF)return;crF=f;db.ref().update(m).catch(()=>{crF='';});
 }
+/* dopo un recupero con il codice la riga del telefono vecchio si toglie da sola, se da allora non è più stato usato; i punti restano */
+let puF='';
+function pulizia(){
+  if(!EL||!arr.msg||!arr.msgi||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
+  for(const k of Object.keys(P)){
+    if(chiede(k)||S[k]==='no'||lista(k).length)continue;
+    const n=gemelli(k).find(x=>P[x].from&&P[x].from.slice(0,4)===P[k].rec.slice(0,4)&&stato(x)==='ok'&&(P[k].last||P[k].t||0)<(P[x].last||0)-60000&&(P[k].last||0)<=(P[x].t||0));
+    if(!n||(CR[k]&&!CR[n]))continue;if(EL[k]&&!EL[k].p){if(!EL[n]||!EL[n].p)continue;m['elenco/'+k+'/p']=EL[n].p;}
+    m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;}
+  const f=Object.keys(m).sort().join();if(!f||f===puF)return;puF=f;db.ref().update(m).catch(()=>{puF='';});
+}
 async function elenco(){
-  approvaTutti();creaSegue();
+  approvaTutti();creaSegue();pulizia();
   if(!EL||!arr.msg||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
   const vivo=k=>EL[k].p&&S[k]!=='no'&&Object.keys(EL).some(x=>x!==k&&EL[x].p===EL[k].p&&P[x]&&!chiede(x)&&stato(x)==='ok'); // vecchio telefono dello stesso giocatore: la riga resta, così i punti fatti da lì non spariscono
   for(const k of Object.keys(EL))if((!P[k]&&!vivo(k))||(P[k]&&(chiede(k)||stato(k)!=='ok')))m['elenco/'+k]=null;
