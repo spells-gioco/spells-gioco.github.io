@@ -43,15 +43,16 @@ const $=i=>document.getElementById(i),C=window.SPELLS_FB;
 if(!C||!C.apiKey){$('chi').textContent='Manca il collegamento a Firebase (file config.js).';}else{
 firebase.initializeApp(C,'gestione');const app=firebase.app('gestione'),au=app.auth(),db=app.database();
 if(C.emu){au.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});db.useEmulator('127.0.0.1',9000);}
-let P={},S={},auto=false,tab='attesa',subs=[],arm=null;
+let copiato='';let P={},S={},auto=false,tab='attesa',subs=[],arm=null;
 const stato=u=>S[u]==='ok'||S[u]==='no'?S[u]:auto?'ok':'attesa',NOME={attesa:'In attesa',ok:'Approvato',no:'Bloccato'};
 const okAv=a=>typeof a==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(a)||/^https:\/\/image\.pollinations\.ai\/[A-Za-z0-9%.,_~()!*?=&\/-]+$/.test(a));
 const quando=t=>t?new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const chiede=k=>!!P[k]&&/^CHIEDE-CODICE/.test(P[k].dev||''); // ha scritto allo staff ma non è un giocatore
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 const err=()=>{$('err2').textContent='Operazione non riuscita: controlla la linea e riprova.';};
 const act=pr=>{$('err2').textContent='';arm=null;pr.catch(err);draw();};
 function draw(){
-  const u=Object.keys(P),n={attesa:0,ok:0,no:0};u.forEach(k=>n[stato(k)]++);
+  const u=Object.keys(P).filter(k=>!chiede(k)),n={attesa:0,ok:0,no:0};u.forEach(k=>n[stato(k)]++);
   $('tabs').replaceChildren(...[['attesa','In attesa'],['ok','Approvati'],['no','Bloccati'],['tutti','Tutti']].map(([k,t])=>{const b=el('button',tab===k?'on':'',`${t} (${k==='tutti'?u.length:n[k]})`);b.dataset.tab=k;b.onclick=()=>{tab=k;arm=null;draw();};return b;}));
   const q=$('q').value.trim().toLowerCase();
   const l=u.filter(k=>(tab==='tutti'||stato(k)===tab)&&String(P[k].name).toLowerCase().includes(q)).sort((a,b)=>(P[b].t||0)-(P[a].t||0));
@@ -62,24 +63,28 @@ function card(k){
   const i=el('div');i.append(el('div','nm',p.name),el('div','d',(p.g==='f'?'Maga':'Mago')+' · '+(p.dev||'dispositivo sconosciuto')),el('div','d','Iscritto: '+quando(p.t)),el('div','d','Ultimo accesso: '+quando(p.last)));
   if(CR[k])i.append(el('div','cre','Creatore del gioco, carta: '+(CRN[CR[k]]||'Mago Rosso')));
   if(p.from)i.append(el('div','d','Recuperato con il codice '+p.from+' (cambio telefono)'));
-  const same=Object.keys(P).filter(x=>x!==k&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
+  const gem=p.rec?Object.keys(P).filter(x=>x!==k&&P[x].rec===p.rec):[];
+  if(gem.length)i.append(el('div','d',gem.some(x=>(P[x].last||0)>(p.last||0))?'Vecchio telefono dello stesso giocatore (stesso codice). Puoi eliminarlo: i punti restano, ma da quel telefono dovrà rimettere il codice.':'Stesso giocatore su un altro telefono (stesso codice): questo è l\'ultimo usato.'));
+  const same=Object.keys(P).filter(x=>x!==k&&!gem.includes(x)&&!chiede(x)&&String(P[x].name).toLowerCase()===String(p.name).toLowerCase());
   if(same.length)i.append(el('div','d','Attenzione: '+(same.some(x=>stato(x)==='no')?'c\'è un giocatore bloccato con lo stesso nome':'c\'è un altro giocatore con lo stesso nome')));
   
   t.append(a,i,el('span','tag t-'+s,NOME[s]));c.append(t);
-  if(p.rec){const r=el('div','rc');r.append(el('span','','Codice di recupero'),el('b','',p.rec.replace(/(.{4})(?=.)/g,'$1-')));c.append(r);}
+  if(p.rec){const r=el('div','rc'),et=el('span','','Codice di recupero');et.style.flex='1 0 100%';r.append(et,el('b','',p.rec.replace(/(.{4})(?=.)/g,'$1-')));
+    const cp=el('button','go',copiato===k?'Copiato!':'Copia');cp.type='button';cp.dataset.copia=k;cp.setAttribute('aria-label','Copia il codice di recupero di '+p.name);cp.style.cssText='flex:none;min-height:44px;padding:8px 14px;margin:0';
+    cp.onclick=async()=>{const v=p.rec.replace(/(.{4})(?=.)/g,'$1-');try{await navigator.clipboard.writeText(v);copiato=k;cp.textContent='Copiato!';setTimeout(()=>{if(copiato===k){copiato='';document.querySelectorAll('[data-copia="'+k+'"]').forEach(e=>e.textContent='Copia');}},2500);}catch(_){prompt('Copia questo codice:',v);}};
+    r.append(cp);c.append(r);}
   const b=el('div','b'),bt=(x,cl,f)=>{const e=el('button',cl,x);e.onclick=f;b.append(e);};
-  if(crA===k){b.append(el('div','d',CR[k]?'Quale carta limitata dai a '+p.name+'?':'Nomini '+p.name+' creatore del gioco. Quale carta limitata gli dai? Le altre se le sblocca con il codice o vincendo un torneo.'));Object.keys(CRN).forEach(c=>bt(CRN[c]+(CR[k]===c?' (adesso)':''),'k-c-'+c,()=>{crA=null;act(db.ref('creatori/'+k).set(c));}));if(CR[k])bt('Togli creatore','no',()=>{crA=null;act(db.ref('creatori/'+k).set(null));});bt('Annulla','',()=>{crA=null;draw();});}
-  else if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(p.rec&&!Object.keys(P).some(x=>x!==k&&P[x].rec===p.rec))m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
-  else{if(s!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};m['status/'+k]='no';if(CR[k])m['creatori/'+k]=null;act(db.ref().update(m));});if(s==='ok'&&!crErr){bt(CR[k]?'Creatore: cambia':'Nomina creatore',CR[k]?'':'go',()=>{crA=k;draw();});}bt('Elimina','del',()=>{arm=k;draw();});}
+  if(arm===k){b.append(el('div','d','Eliminare '+p.name+' per sempre? Non si può annullare.'+(CR[k]&&!gem.length?' Attenzione: è un creatore del gioco, perde anche il titolo e la sua carta.':'')));bt('Sì, elimina','del',()=>{const m={};m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(p.rec&&!Object.keys(P).some(x=>x!==k&&P[x].rec===p.rec))m['rec/'+p.rec]=null;if(M[k])m['msg/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;if(EL&&EL[k]&&!EL[k].p){const z=gem.find(x=>EL[x]&&EL[x].p);if(z)m['elenco/'+k+'/p']=EL[z].p;}act(db.ref().update(m));});bt('Annulla','',()=>{arm=null;draw();});}
+  else{if(s!=='ok')bt(s==='no'?'Sblocca':'Approva','ok',()=>act(db.ref('status/'+k).set('ok')));if(s!=='no')bt(s==='attesa'?'Rifiuta e blocca':'Blocca','no',()=>{const m={};m['status/'+k]='no';act(db.ref().update(m));});bt('Elimina','del',()=>{arm=k;draw();});}
   c.append(b);return c;
 }
 /* ----- messaggi ----- */
-let M={},I={},V={},apri=null,mtab='mazzo',mErr=false,armM=false,chiave='';
+let codVoce=null,M={},I={},V={},apri=null,mtab='mazzo',mErr=false,armM=false,chiave='';
 const KN={mazzo:'Vuole il mazzo',problema:'Problema',altro:'Informazioni'};
 const lista=u=>Object.values(M[u]||{}).filter(m=>m&&m.t).sort((a,b)=>a.t-b.t);
 const nuovi=u=>lista(u).filter(m=>m.da==='g'&&m.t>((I[u]||{}).la||0)).length;
 const vuole=u=>lista(u).some(m=>m.da==='g'&&m.k==='mazzo'),aiuto=u=>lista(u).some(m=>m.da==='g'&&m.k!=='mazzo');
-const nome=u=>P[u]?P[u].name:'Giocatore eliminato';
+const nome=u=>P[u]?P[u].name+(chiede(u)?' (chiede il codice)':''):'Giocatore eliminato';
 function avatar(u){const p=P[u]||{},a=el('div','av');if(okAv(p.av))a.style.backgroundImage=`url("${p.av}")`;else a.textContent=String(p.name||'?')[0].toUpperCase();return a;}
 function sez(m){$('vM').hidden=!m;$('vG').hidden=m;$('sM').className=m?'on':'';$('sG').className=m?'':'on';apri=null;armM=false;drawM();}
 function drawM(){
@@ -108,9 +113,15 @@ function conv(){
   const go=el('button','go','Rispondi');go.style.width='100%';
   go.onclick=()=>{const t=x.value.trim();if(!t)return;go.disabled=true;$('err3').textContent='';const T=firebase.database.ServerValue.TIMESTAMP,m={},k=(L.filter(q=>q.da==='g').at(-1)||L.at(-1)).k;m['msg/'+u+'/'+db.ref('msg/'+u).push().key]={da:'t',k,x:t,t:T};m['msgi/'+u+'/t']=T;m['msgi/'+u+'/la']=T;if(V.pg&&V.pg[u]&&V.pg[u].s)m['avvisi/pg/'+u+'/r']=T;x.value='';
     db.ref().update(m).then(()=>chiama('risposta',{a:u})).catch(()=>{$('err3').textContent='Risposta non mandata: controlla la linea e riprova.';const y=$('mc').querySelector('textarea');if(y&&!y.value)y.value=t;}).finally(()=>{go.disabled=false;const g=$('mc').querySelector('.go');if(g)g.disabled=false;});};
-  const b=el('div','b');if(armM){b.append(el('div','d','Eliminare tutti i messaggi con '+nome(u)+'? Spariscono anche dal suo gioco.'));const s=el('button','del','Sì, elimina'),n=el('button','','Annulla');s.onclick=()=>{const m={};m['msg/'+u]=null;m['msgi/'+u]=null;armM=false;apri=null;db.ref().update(m).catch(()=>{$('err3').textContent='Non riuscito: riprova.';});drawM();};n.onclick=()=>{armM=false;drawM();};b.append(s,n);}
+  const aiu=[];if(chiede(u)){const s=String(P[u].name).trim().toLowerCase(),Z=Object.keys(P).filter(k=>!chiede(k)&&P[k].rec&&String(P[k].name).trim().toLowerCase()===s),d=el('div','cre');d.style.cssText='display:block;padding:12px;margin:10px 0;line-height:1.4';
+    d.append(el('div','',Z.length?'È davvero lui? Nome e punti li vedono tutti: se hai un dubbio, sentilo a voce.':'Nessun giocatore si chiama proprio così: cercalo tra i giocatori.'));
+    Z.forEach(k=>{const cr=!!CR[k],q=el('button','','Sì, è lui: manda il codice'),w=el('div','',(cr?'CREATORE DEL GIOCO: ':'')+P[k].name+', '+(P[k].dev||'dispositivo sconosciuto')+', ultimo accesso '+quando(P[k].last));w.style.cssText='font-weight:500;margin-top:10px';q.type='button';q.dataset.cod=k;q.style.cssText='width:100%;margin-top:6px';
+      q.onclick=()=>{x.value='Ciao '+P[k].name+'! Il tuo codice di recupero è '+P[k].rec.replace(/(.{4})(?=.)/g,'$1-')+'. Non darlo a nessuno.';codVoce=null;go.onclick();};d.append(w);
+      if(cr){const l=el('label'),c=el('input');l.style.cssText='display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px;cursor:pointer';c.type='checkbox';c.dataset.voce=k;c.style.cssText='width:24px;height:24px;flex:none';c.checked=codVoce===u+k;q.disabled=!c.checked;q.style.opacity=c.checked?1:.45;c.onchange=()=>{codVoce=c.checked?u+k:null;q.disabled=!c.checked;q.style.opacity=c.checked?1:.45;};l.append(c,el('span','','L\'ho sentito a voce, è proprio lui'));d.append(l);}
+      d.append(q);});aiu.push(d);}
+  const b=el('div','b');if(armM){b.append(el('div','d','Eliminare tutti i messaggi con '+nome(u)+'? Spariscono anche dal suo gioco.'));const s=el('button','del','Sì, elimina'),n=el('button','','Annulla');s.onclick=()=>{const m={};m['msg/'+u]=null;m['msgi/'+u]=null;if(chiede(u))m['players/'+u]=null;armM=false;apri=null;db.ref().update(m).catch(()=>{$('err3').textContent='Non riuscito: riprova.';});drawM();};n.onclick=()=>{armM=false;drawM();};b.append(s,n);}
   else{const s=el('button','del','Elimina i messaggi');s.onclick=()=>{armM=true;drawM();};b.append(s);}
-  c.replaceChildren(h,...L.map(m=>{const e=el('div','ms '+(m.da==='t'?'t':'g'));e.append(el('small','',(m.da==='t'?'Tu':KN[m.k]||'Informazioni')+', '+quando(m.t)),m.x);return e;}),...(P[u]?[x,go]:[el('p','d','Questo giocatore è stato eliminato: non puoi rispondergli.')]),b);
+  c.replaceChildren(h,...L.map(m=>{const e=el('div','ms '+(m.da==='t'?'t':'g'));e.append(el('small','',(m.da==='t'?'Tu':KN[m.k]||'Informazioni')+', '+quando(m.t)),m.x);return e;}),...(P[u]?[...aiu,x,go]:[el('p','d','Questo giocatore è stato eliminato: non puoi rispondergli.')]),b);
   if(foc)x.focus();
   if(nuovi(u)&&!document.hidden)db.ref('msgi/'+u+'/la').set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{});
 }
@@ -118,19 +129,25 @@ let arr={};const pronti=()=>arr.msg&&arr.msgi&&arr.avvisi;
 const onM=(p,f)=>{delete arr[p];const r=db.ref(p),h=r.on('value',s=>{arr[p]=1;mErr=false;f(s.val());drawM();},()=>{mErr=true;drawM();});subs.push(()=>r.off('value',h));};
 async function chiama(tipo,o){if(!C.w)return false;try{const q=await fetch(C.w,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tipo,io:au.currentUser.uid,token:await au.currentUser.getIdToken(),...o})});return (await q.json()).ok===true;}catch(_){return false;}}
 /* elenco dei giocatori approvati, per vedere online e offline nel gioco: aggiungo chi manca e tolgo chi non c'è più */
-let EL=null,elF='',CR={},crErr=false,crA=null;const CRN={rosso:'Mago Rosso',verde:'Mago Verde',blu:'Mago Blu'};
+let EL=null,elF='',CR={},crErr=false,crF='';const CRN={rosso:'Mago Rosso',verde:'Mago Verde',blu:'Mago Blu'};
 const mini=a=>new Promise(r=>{if(!okAv(a))return r(null);if(!/^data:/.test(a))return r(a);const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),m=Math.min(i.width,i.height);g.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);r(c.toDataURL('image/jpeg',.72));}catch(_){r(null);}};i.onerror=()=>r(null);i.src=a;});
 /* con l'approvazione automatica accesa segno subito come approvato chi si è iscritto: così lo resta anche se poi la spengo */
 let apF='';
 function approvaTutti(){
-  if(!auto||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};for(const k of Object.keys(P))if(S[k]!=='ok'&&S[k]!=='no')m['status/'+k]='ok';
+  if(!auto||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};for(const k of Object.keys(P))if(!chiede(k)&&S[k]!=='ok'&&S[k]!=='no')m['status/'+k]='ok';
   const f=Object.keys(m).sort().join();if(!f||f===apF)return;apF=f;db.ref().update(m).catch(()=>{apF='';});
 }
+/* i creatori sono fissi: se uno cambia telefono con il suo codice, il titolo lo segue da solo */
+function creaSegue(){
+  const m={};for(const v of Object.keys(CR)){const a=P[v];if(!a||!a.rec||S[v]==='no')continue;for(const k of Object.keys(P))if(k!==v&&!CR[k]&&!chiede(k)&&P[k].rec===a.rec&&S[k]==='ok')m['creatori/'+k]=CR[v];}
+  const f=Object.keys(m).sort().join();if(!f||f===crF)return;crF=f;db.ref().update(m).catch(()=>{crF='';});
+}
 async function elenco(){
-  approvaTutti();
+  approvaTutti();creaSegue();
   if(!EL||!arr.msg||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
-  for(const k of Object.keys(EL))if(!P[k]||stato(k)!=='ok')m['elenco/'+k]=null;
-  for(const k of Object.keys(P))if(stato(k)==='ok'&&!EL[k]){const o={name:P[k].name,l:P[k].last||P[k].t||1,n:false},a=await mini(P[k].av);if(a&&a.length<16000)o.av=a;m['elenco/'+k]=o;}
+  const vivo=k=>EL[k].p&&S[k]!=='no'&&Object.keys(EL).some(x=>x!==k&&EL[x].p===EL[k].p&&P[x]&&!chiede(x)&&stato(x)==='ok'); // vecchio telefono dello stesso giocatore: la riga resta, così i punti fatti da lì non spariscono
+  for(const k of Object.keys(EL))if((!P[k]&&!vivo(k))||(P[k]&&(chiede(k)||stato(k)!=='ok')))m['elenco/'+k]=null;
+  for(const k of Object.keys(P))if(!chiede(k)&&stato(k)==='ok'&&!EL[k]){const o={name:P[k].name,l:P[k].last||P[k].t||1,n:false},a=await mini(P[k].av);if(a&&a.length<16000)o.av=a;m['elenco/'+k]=o;}
   const f=Object.keys(m).sort().join();if(!f||f===elF)return;elF=f;db.ref().update(m).catch(()=>{});
 }
 /* ----- avvisi sul telefono -----
@@ -198,7 +215,7 @@ function codDraw(v){
 const arrG={};
 const on=(p,f)=>{const r=db.ref(p),h=r.on('value',s=>{arrG[p]=1;f(s.val());draw();drawM();elenco();},()=>{$('login').hidden=false;$('app').hidden=true;$('err').textContent='Questo accesso non è quello del gestore.';au.signOut();});subs.push(()=>r.off('value',h));};
 au.onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];P={};S={};M={};I={};V={};apri=null;const si=!!u&&!u.isAnonymous;$('login').hidden=si;$('app').hidden=!si;$('chi').textContent=si?u.email:'Solo per chi gestisce il gioco';
-  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;$('autoT').textContent=auto?'Acceso: chi si iscrive gioca online subito. Puoi sempre bloccarlo.':'Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online. Chi è già approvato resta approvato.';});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('config/manut'),h=r.on('value',s=>manDi(s.val()===true),()=>{});subs.push(()=>r.off('value',h));}{const r=db.ref('segreti/codice'),h=r.on('value',s=>{cod=s.val();codE=false;if(!codM)codDraw();},()=>{codE=true;codDraw();});subs.push(()=>r.off('value',h));}{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};draw();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
+  if(si){$('err').textContent='';on('players',v=>P=v||{});on('status',v=>S=v||{});on('config/auto',v=>{auto=v===true;$('auto').checked=auto;$('autoT').textContent=auto?'Acceso: chi si iscrive gioca online subito. Puoi sempre bloccarlo.':'Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online. Chi è già approvato resta approvato.';});onM('msg',v=>M=v||{});onM('msgi',v=>I=v||{});onM('avvisi',v=>V=v||{});{const r=db.ref('config/manut'),h=r.on('value',s=>manDi(s.val()===true),()=>{});subs.push(()=>r.off('value',h));}{const r=db.ref('segreti/codice'),h=r.on('value',s=>{cod=s.val();codE=false;if(!codM)codDraw();},()=>{codE=true;codDraw();});subs.push(()=>r.off('value',h));}{const r=db.ref('creatori'),h=r.on('value',s=>{CR=s.val()||{};crF='';draw();creaSegue();},()=>{crErr=true;draw();});subs.push(()=>r.off('value',h));}{const r=db.ref('elenco'),h=r.on('value',s=>{EL=s.val()||{};elenco();},()=>{});subs.push(()=>r.off('value',h));}}});
 try{$('em').value=localStorage.getItem('spells_gestore_email')||'';}catch(_){}
 $('login').onsubmit=e=>{e.preventDefault();$('err').textContent='';au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).then(()=>{try{localStorage.setItem('spells_gestore_email',$('em').value.trim());}catch(_){}setTimeout(()=>location.reload(),700);}).catch(x=>{$('err').textContent=/network/.test(x.code)?'Sei senza linea.':/too-many/.test(x.code)?'Troppi tentativi: aspetta qualche minuto.':'Email o password sbagliata.';});};
 const manDi=v=>{$('man').checked=v;$('manT').textContent=v?'ACCESO: i giocatori vedono «L\'applicazione è in aggiornamento» e non entrano. Ricordati di spegnerlo.':'Spento: il gioco è aperto a tutti. Accendilo mentre si lavora: chi sta giocando finisce la partita, i creatori entrano lo stesso. Quando lo spegni, a tutti esce «Ci sono novità».';$('man').closest('label').style.outline=v?'2px solid #ffb13c':'';};
