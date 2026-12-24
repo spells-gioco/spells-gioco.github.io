@@ -35,6 +35,7 @@ textarea{width:100%;font:17px/1.4 system-ui,sans-serif;padding:12px 14px;border-
 <label class="auto"><input type="checkbox" id="auto"><span><b>Approva tutti in automatico</b><br><span id="autoT">Spento: ogni nuovo giocatore aspetta il tuo sì per giocare online.</span></span></label>
 <label class="auto"><input type="checkbox" id="man"><span><b>Spells in aggiornamento</b><br><span id="manT"></span></span></label>
 <div class="avv" id="codB"></div>
+<div class="avv" id="mrB" hidden></div>
 <div class="tabs" id="tabs"></div><input type="search" id="q" placeholder="Cerca per nome" aria-label="Cerca per nome"><div id="list"></div><p class="err" id="err2" role="alert"></p></section><p class="err" id="err3" role="alert"></p><button id="out">Esci</button></main>
 </div>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-database-compat.js"></script><script src="config.js"></script>
@@ -156,11 +157,19 @@ function pulizia(){
     m['players/'+k]=null;m['status/'+k]=null;if(CR[k])m['creatori/'+k]=null;if(I[k])m['msgi/'+k]=null;if(V.pg&&V.pg[k])m['avvisi/pg/'+k]=null;}
   const f=Object.keys(m).sort().join();if(!f||f===puF)return;puF=f;db.ref().update(m).catch(()=>{puF='';});
 }
+/* quanto gioca forte Mr Processore: vale dalla partita dopo, per tutti */
+let mrE='';
+function mrDraw(){
+  const b=$('mrB');if(!b)return;b.hidden=!EL;if(!EL)return;const v=EL.mrlivello?EL.mrlivello.l:4,r=el('div','b');r.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px';
+  [[1,'Facile'],[2,'Medio'],[3,'Difficile'],[4,'Massimo']].forEach(([n,t])=>{const q=el('button',v===n?'go':'',t+(v===n?' ✓':''));q.type='button';q.dataset.mrl=n;q.setAttribute('aria-pressed',v===n);q.style.margin='0';q.onclick=()=>{mrE='';db.ref('elenco/mrlivello').set(n===4?null:{name:'Mr Processore',l:n}).catch(()=>{mrE='Non riuscito: controlla la linea e riprova.';mrDraw();});};r.append(q);});
+  b.replaceChildren(el('b','','Mr Processore: quanto gioca forte'),el('div','d','Lo vedi solo tu. Vale dalla prossima partita di ogni giocatore.'),r,...(mrE?[el('div','d',mrE)]:[]));
+}
 async function elenco(){
+  mrDraw();
   approvaTutti();creaSegue();pulizia();
   if(!EL||!arr.msg||!arrG.players||!arrG.status||!arrG['config/auto'])return;const m={};
   const vivo=k=>EL[k].p&&S[k]!=='no'&&Object.keys(EL).some(x=>x!==k&&EL[x].p===EL[k].p&&P[x]&&!chiede(x)&&stato(x)==='ok'); // vecchio telefono dello stesso giocatore: la riga resta, così i punti fatti da lì non spariscono
-  for(const k of Object.keys(EL))if((!P[k]&&!vivo(k))||(P[k]&&(chiede(k)||stato(k)!=='ok')))m['elenco/'+k]=null;
+  for(const k of Object.keys(EL))if(k!=='mrlivello'&&((!P[k]&&!vivo(k))||(P[k]&&(chiede(k)||stato(k)!=='ok'))))m['elenco/'+k]=null;
   for(const k of Object.keys(P))if(!chiede(k)&&stato(k)==='ok'&&!EL[k]){const o={name:P[k].name,l:P[k].last||P[k].t||1,n:false},a=await mini(P[k].av);if(a&&a.length<16000)o.av=a;m['elenco/'+k]=o;}
   const f=Object.keys(m).sort().join();if(!f||f===elF)return;elF=f;db.ref().update(m).catch(()=>{});
 }

@@ -166,8 +166,11 @@ const CRT='Accetta sempre la sfida: la partita comincia tra poco.';
 const crB=u=>isCr(u)?`<i class="crb">Creatore</i>`:'',crN=u=>isCr(u)?'<p class="crn">Creatore del gioco</p>':'';
 function crOn(){if(crOff)return;const a=ref('creatori'),h=a.on('value',s=>{CR=s.val()||{};const c=CR[N.uid];if(setCreatore(c)){if(ui.crC)toast('Sei un creatore del gioco! Hai la carta limitata del Mago '+INFO[ui.crC].name+'.');if($('#mAnch'))startMenu();}hallPaint();},()=>{crOff=null;});crOff=()=>a.off('value',h);}
 let hall={online:{},lobby:{}},hallOff=null;
+let mrOff=null;function mrLiv(){ // quanto gioca forte Mr Processore: lo sceglie il gestore
+  if(mrOff)return;const a=ref('elenco/mrlivello/l'),h=a.on('value',s=>{ui.mrL=['','facile','medio','difficile'][s.val()]||'';},()=>{mrOff=null;});mrOff=()=>a.off('value',h);
+}
 function hallOn(){ // elenco di chi è online e delle stanze aperte
-  if(!can())return;crOn();if(hallOff)return;const a=ref('online'),b=ref('lobby');
+  if(!can())return;crOn();mrLiv();if(hallOff)return;const a=ref('online'),b=ref('lobby');
   const h1=a.on('value',s=>{hall.online=s.val()||{};hallPaint();ciSono();},()=>{}),h2=b.on('value',s=>{hall.lobby=s.val()||{};hallPaint();chSee();},()=>{});
   hallOff=()=>{a.off('value',h1);b.off('value',h2);hallOff=null;hall={online:{},lobby:{}};};
 }

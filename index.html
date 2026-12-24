@@ -2312,7 +2312,7 @@ async function startGame(n,opts){
   hideModal();
   clearSave();
   gid++;const my=gid;
-  G=newGame(n,opts&&opts.names?opts.names:[myName(),...pickBots(n-1)]);G.level=(opts&&opts.level)||ui.level;if(G.level==='immenso')knInit(G);G.tourGame=!!(opts&&opts.tour);if(opts&&opts.crea){G.crea=opts.crea;G.mrw=opts.mrw;G.creaC=opts.mrw&&opts.mrw.c||'rosso';}
+  G=newGame(n,opts&&opts.names?opts.names:[myName(),...pickBots(n-1)]);G.level=(opts&&opts.level)||ui.level;if(G.level==='immenso'){knInit(G);G.mrl=opts&&opts.mrw?'':ui.mrL||'';}G.tourGame=!!(opts&&opts.tour);if(opts&&opts.crea){G.crea=opts.crea;G.mrw=opts.mrw;G.creaC=opts.mrw&&opts.mrw.c||'rosso';}
   G.teams=(!G.tourGame&&ui.teams&&(n===4||n===6))?G.players.map((_,i)=>i%(n/2)):null;
   ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;
   syncHeader();
@@ -2399,12 +2399,12 @@ async function loop(my){
       // il giocatore "pensa" prima di giocare
       ui.thinking=pi;render();
       let pick=null;
-      if(G.level==='immenso'&&G.players.length===2&&P.hand.length){const t0=performance.now();pick=await MR.think(G,pi,1500);const d=1300-(performance.now()-t0);if(d>0)await sleep(d);}
+      if(G.level==='immenso'&&!G.mrl&&G.players.length===2&&P.hand.length){const t0=performance.now();pick=await MR.think(G,pi,1500);const d=1300-(performance.now()-t0);if(d>0)await sleep(d);}
       else await sleep(1300+Math.random()*1100);
       if(my!==gid)return;
       ui.thinking=null;render();
       if(P.hand.length){
-        if(!pick)pick=botPick(G,pi,G.level);
+        if(!pick)pick=botPick(G,pi,G.mrl||G.level);
         await doPlay(my,pi,pick.color,pick.target,true,spot(pi));
       }else say(P.name+' non ha carte da giocare.');
     }
@@ -2751,7 +2751,7 @@ document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="config.js?3949d33878"></script>
-<script src="online.js?3949d33878"></script>
+<script src="config.js?9b13c8a5dd"></script>
+<script src="online.js?9b13c8a5dd"></script>
 </body>
 </html>
