@@ -927,20 +927,21 @@ function knFx(G,pi,color,t){if(!G.kn)return;
 const COPY={anno:'',autore:'Daniele\u00a0P., Stefano\u00a0G. e\u00a0Maicol\u00a0G.'};
 COPY.lungo='Gioco realizzato da '+COPY.autore+'<br>© Copyright Board Game – Spells';
 const c0Ok=c=>!!(c&&c.createMediaStreamDestination);
+/* Android: suono più leggero (meno voci, eco corta, più margine) così non gracchia sui telefoni meno potenti */
 const SFX={
-  ctx:null,on:true,
+  ctx:null,on:true,lite:/Android/.test(navigator.userAgent),
   init(){
     if(document.hidden||!this.on)return; // fuori dal gioco o muto: non tocco l'audio del telefono
     this.dorme=false;
     try{
       if(!this.ctx){
         const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-        const c=this.ctx=new AC();
+        const c=this.ctx=this.lite?new AC({latencyHint:.12}):new AC();
         this.comp=c.createDynamicsCompressor();this.comp.threshold.value=-14;this.comp.ratio.value=5;
         this.out=c.createGain();this.out.gain.value=.7;this.out.connect(this.comp);this.comp.connect(c.destination);this.direct=true;
         // riverbero generato (stanza a volta)
-        const len=Math.floor(c.sampleRate*1.9),ir=c.createBuffer(2,len,c.sampleRate);
-        for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}
+        const len=Math.floor(c.sampleRate*(this.lite?.9:1.9)),nc=this.lite?1:2,ir=c.createBuffer(nc,len,c.sampleRate);
+        for(let ch=0;ch<nc;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}
         this.conv=c.createConvolver();this.conv.buffer=ir;
         this.send=c.createGain();this.send.gain.value=1;
         const wet=c.createGain();wet.gain.value=.55;
@@ -960,7 +961,7 @@ const SFX={
       try{if(navigator.audioSession)navigator.audioSession.type=ui.mus===false?'ambient':'playback';}catch(e){}
       if(ui.mus!==false&&this.keep&&this.keep.paused){const k=this.keep.play();if(k&&k.catch)k.catch(()=>{});}
       if(this.ctx.state!=='running'){const r=this.ctx.resume();if(r&&r.catch)r.catch(()=>{});}
-      if(!this.unl){
+      if(!this.unl&&!this.lite){
         this.unl=1;
         // iOS: suono come "media" (così parte anche con il tasto silenzioso) + buffer vuoto per sbloccare
         try{
@@ -1002,7 +1003,7 @@ const SFX={
       let n=g;
       if(lp){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;fl.connect(g);n=fl;}
       const mk=cents=>{const os=c.createOscillator();os.type=type;os.frequency.setValueAtTime(f,t0);if(to)os.frequency.exponentialRampToValueAtTime(to,t0+d);if(cents)os.detune.value=cents;os.connect(n);os.start(t0);os.stop(t0+d+.05);};
-      mk(0);if(det){mk(det);mk(-det);}
+      if(det&&this.lite){mk(det);mk(-det);}else{mk(0);if(det){mk(det);mk(-det);}}
       this._route(g,wet);
     }catch(e){}
   },
@@ -1016,7 +1017,7 @@ const SFX={
       s.connect(fl);fl.connect(g);this._route(g,wet);s.start(t0);s.stop(t0+d+.05);
     }catch(e){}
   },
-  bell(f,o={}){const {t=0,d=1.3,v=.12,wet=.55}=o;[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]].forEach(([r,k],i)=>this.tone(f*r,{t,d:d/(1+i*.55),v:v*k,wet,a:.004}));},
+  bell(f,o={}){const {t=0,d=1.3,v=.12,wet=.55}=o;(this.lite?[[1,1],[2.76,.45]]:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]]).forEach(([r,k],i)=>this.tone(f*r,{t,d:d/(1+i*.55),v:v*k,wet,a:.004}));},
   pluck(f,o={}){const {t=0,d=.7,v=.13,wet=.45}=o;this.tone(f,{t,d,v,type:'triangle',wet,a:.004});this.tone(f*2,{t,d:d*.5,v:v*.4,wet,a:.004});},
   pad(fs,o={}){const {t=0,d=1.8,v=.12,lp=800,a=.5,wet=.5}=o;fs.forEach(f=>this.tone(f,{t,d,v:v/fs.length*1.6,type:'sawtooth',lp,a,wet,det:8}));},
   /* interfaccia */
@@ -2750,7 +2751,7 @@ document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="config.js?e0b8e0ca26"></script>
-<script src="online.js?e0b8e0ca26"></script>
+<script src="config.js?f0ac5e6d5e"></script>
+<script src="online.js?f0ac5e6d5e"></script>
 </body>
 </html>
