@@ -140,6 +140,17 @@ h1 img{height:30px;width:auto;display:block;filter:drop-shadow(0 1px 2px #000)}
 #wedgeHL{fill:rgba(255,214,110,.28);stroke:rgba(255,226,150,.8);stroke-width:1px;vector-effect:non-scaling-stroke;animation:wdg 1.4s ease-in-out infinite;transition:all .3s}
 @keyframes wdg{50%{fill:rgba(255,214,110,.5)}}
 
+body.mazzov #deckEl{visibility:hidden}
+#dkb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding-bottom:9vh}
+#dkb .dd{position:absolute;inset:0;background:radial-gradient(circle at 50% 44%,rgba(10,5,32,.5),rgba(5,3,16,.82));animation:cgI .3s both}
+#dkb .dk{position:relative;flex:none;width:min(48vw,34dvh*.714,250px);aspect-ratio:400/560;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer}
+#dkb .dk i{position:absolute;inset:0;border-radius:14px;border:2.5px solid var(--gold);background:url(img/retro.jpg) center/cover;box-sizing:border-box}
+#dkb .dk i:last-child{animation:dkA 1.5s ease-in-out infinite}
+#dkb p{position:relative;margin:0;padding:9px 20px;border-radius:14px;border:1.5px solid var(--gold);background:rgba(20,10,50,.9);color:#ffe9b0;font:700 18px/1.25 Cinzel,Georgia,serif;text-align:center;animation:cgI .3s .25s both}
+#dkb.via .dd,#dkb.via p{transition:opacity .3s;opacity:0;animation:none}#dkb.via .dk i{animation:none!important}#dkb.via .dk{pointer-events:none}
+@keyframes dkA{0%,100%{box-shadow:0 0 14px 2px rgba(255,214,110,.45)}50%{transform:translateY(-7px);box-shadow:0 0 34px 9px rgba(255,214,110,.85)}}
+@media(max-height:480px){#dkb{gap:14px;padding-bottom:0}#dkb .dk{width:calc(56dvh*.714)}#dkb p{font-size:16px;padding:6px 16px}}
+@media(prefers-reduced-motion:reduce){#dkb *{animation:none!important}}
 body.drawwait #deckEl{animation:dkp .9s ease-in-out infinite;cursor:pointer}
 body.drawwait .tcenter .zone:first-child{border-color:#ffe08a;box-shadow:0 0 18px 4px rgba(255,214,110,.7)}
 @keyframes dkp{50%{transform:scale(1.18);filter:brightness(1.4)}}
@@ -1346,7 +1357,7 @@ function render(){
   document.body.classList.toggle('tanti',nP>=4);$('#opps').className='opps tbl'+(nP>=5?' many5':'')+(nP>=4?' n4':'');
   $('#opps').style.setProperty('--mw',MW+'px');
   $('#opps').innerHTML=`<div class="tfelt"></div>
-  <div class="tcenter"><div class="zone"><div class="back" id="deckEl" style="${G.deck.length?`box-shadow:${thick(G.deck.length,'#2a1f55')},3px 4px 8px rgba(0,0,0,.6)`:''}"></div>MAZZO<b>${G.deck.length}</b>${ui.mode==='drawwait'?'<em class="dhint"><span>Pesca</span><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M14 1.5 25.5 13H18.500V23h-9V13H2.500z"/></svg></em>':''}</div>
+  <div class="tcenter"><div class="zone"><div class="back" id="deckEl" style="${G.deck.length?`box-shadow:${thick(G.deck.length,'#2a1f55')},3px 4px 8px rgba(0,0,0,.6)`:''}"></div>MAZZO<b>${G.deck.length}</b></div>
   <div class="tmid"><img class="tlogo" src="img/logo.png" alt="" draggable="false"><div class="rqz" id="rulesCard" role="button"><img src="img/regole.jpg" alt="" draggable="false"><span>Regole rapide</span></div></div>
   <div class="zone">${top?`<div class="mini altri c-${top}" id="discEl" style="width:36px;height:50px;transform:rotate(-4deg);box-shadow:${thick(G.discard.length,'#1b1233')},3px 4px 8px rgba(0,0,0,.6)"></div>`:'<div class="dz" id="discEl"></div>'}SCARTI<b>${G.discard.length}</b></div></div>
   ${seats}
@@ -1369,7 +1380,7 @@ function render(){
   if(G.over)desc='Partita finita.';
   else if(ui.mode==='play'&&ui.sel!=null&&ps[0].hand[ui.sel]){const c=ps[0].hand[ui.sel];desc=`<b>Mago ${INFO[c].name}:</b> ${INFO[c].desc}`;}
   else if(ui.mode==='play')desc='Tocca una carta della tua mano, poi premi Gioca.';
-  else if(ui.mode==='drawwait')desc='Tocca il mazzo al centro del tavolo.';
+  else if(ui.mode==='drawwait')desc='Tocca il mazzo per pescare.';
   else if(ui.mode==='field')desc='Tocca un giocatore illuminato: il suo campo si apre in grande.';
   else desc='Aspetta il tuo turno…';
   $('#abar').innerHTML=`<div id="adesc">${desc}</div><button id="play" ${ui.mode==='play'&&ui.sel!=null?'':'disabled'}>Gioca</button>`;
@@ -1555,10 +1566,27 @@ async function dealAnim(my){
   if(my!==gid)return;
   ui.dealHide=false;render();
 }
+/* il mio turno: il mazzo viene al centro in grande, lo tocco, la carta va in mano e il mazzo torna al suo posto. Lo vede solo chi pesca */
+function mazzoVia(){const d=$('#dkb');if(d)d.remove();document.body.classList.remove('mazzov');}
+function mazzoTra(){const a=R($('#dkb .dk')),e=$('#deckEl');if(!e)return 'scale(.2)';const b=R(e);return `translate(${b.cx-a.cx}px,${b.cy-a.cy}px) scale(${b.w/a.w})`;}
+async function pescaTocco(){
+  const my=gid;mazzoVia();const d=document.createElement('div');d.id='dkb';const n=Math.max(1,Math.min(6,Math.ceil((G.deck.length+1)/8)));
+  d.innerHTML=`<div class="dd"></div><button class="dk" type="button" aria-label="Tocca il mazzo per pescare">${Array.from({length:n},(_,i)=>`<i style="translate:${(n-1-i)*3}px ${(n-1-i)*3}px"></i>`).join('')}</button><p>Tocca il mazzo per pescare</p>`;
+  fxl().appendChild(d);
+  if(!REDUCED){const k=d.querySelector('.dk'),t=mazzoTra();SFX.flip();k.animate([{transform:t},{transform:'none'}],{duration:430*K(),easing:'cubic-bezier(.2,.8,.3,1.08)',fill:'backwards'});}
+  document.body.classList.add('mazzov');
+  await new Promise(r=>{ui.drawResolve=r;});
+  if(my!==gid||!d.isConnected)return mazzoVia();
+  ui.dkFrom=R(d.querySelector('.dk'));d.classList.add('via');
+  if(REDUCED)return mazzoVia();
+  const a=d.querySelector('.dk').animate([{transform:'none'},{transform:mazzoTra()}],{duration:480*K(),delay:140*K(),easing:'cubic-bezier(.5,0,.3,1)',fill:'both'}),f=()=>{if(d.isConnected)mazzoVia();};
+  a.finished.then(f).catch(f);setTimeout(f,1600);
+}
 async function fxDraw(pi,c){
   fxCre(0);
+  const big=pi===0?ui.dkFrom:null;ui.dkFrom=null;
   if(REDUCED)return;
-  const from=R($('#deckEl'));
+  const from=big||R($('#deckEl'));
   let to;
   if(pi===0){const el=$(`#hand .card[data-i="${G.players[0].hand.length-1}"]`);to=el?R(el):spot(0,0);}
   else to=spot(pi);
@@ -1826,7 +1854,7 @@ function profileScreen(edit){
   ${edit?'<button class="big" id="pCancel" style="margin-top:8px;opacity:.8">Annulla</button>':''}`);
 }
 function startMenu(){
-  closePick();gid++;ui.menu=true;$('#fx').innerHTML='';ui.tour=null;{const bx=$('#bExit');if(bx)bx.hidden=true;}ui.mode='idle';ui.playResolve=null;ui.targetResolve=null;ui.diceResolve=null;ui.drawResolve=null;document.body.classList.remove('drawwait');document.body.classList.add('inmenu');
+  closePick();gid++;ui.menu=true;$('#fx').innerHTML='';document.body.classList.remove('mazzov');ui.tour=null;{const bx=$('#bExit');if(bx)bx.hidden=true;}ui.mode='idle';ui.playResolve=null;ui.targetResolve=null;ui.diceResolve=null;ui.drawResolve=null;document.body.classList.remove('drawwait');document.body.classList.add('inmenu');
   showModal(`<h2>Spells</h2><p>Difficoltà del computer</p>
   <div class="seg">${Object.keys(LEVEL_INFO).map(l=>`<button data-l="${l}" class="${ui.level===l?'on':''}">${LEVEL_INFO[l].label}</button>`).join('')}</div>
   <p class="hint">${LEVEL_INFO[ui.level].desc}</p>
@@ -1869,7 +1897,7 @@ function openPick(pi,sel){
   <button class="big" id="fkOk" ${sel?'':'disabled'}>${sel?(red?'Distruggi il ':'Fai tornare in mano il ')+INFO[sel].name:'Tocca una carta'}</button>
   <button id="fkMin" type="button">Guarda il tavolo</button></div>`;
 }
-function closePick(){ui.hk=null;const hb=$('#hkBack');if(hb)hb.remove();const d=$('#fpick');if(d)d.remove();document.body.classList.remove('picking');}
+function closePick(){mazzoVia();ui.hk=null;const hb=$('#hkBack');if(hb)hb.remove();const d=$('#fpick');if(d)d.remove();document.body.classList.remove('picking');}
 /* doppio tocco sullo stesso bersaglio = conferma, come il pulsante sotto */
 function due(k){const n=Date.now(),s=ui.dt&&ui.dt.k===k&&n-ui.dt.t<900;ui.dt=s?null:{k,t:n};return s;}
 function okHand(){if(!ui.hk||ui.hk.sel==null||!ui.targetResolve)return;const r=ui.targetResolve,v=ui.hk.sel;ui.targetResolve=null;closePick();SFX.target();r(v);}
@@ -2313,7 +2341,7 @@ function saveMenu(){
 async function startGame(n,opts){
   hideModal();
   clearSave();
-  gid++;const my=gid;
+  gid++;mazzoVia();const my=gid;
   G=newGame(n,opts&&opts.names?opts.names:[myName(),...pickBots(n-1)]);G.level=(opts&&opts.level)||ui.level;if(G.level==='immenso'){knInit(G);G.mrl=opts&&opts.mrw?'':ui.mrL||'';}G.tourGame=!!(opts&&opts.tour);if(opts&&opts.crea){G.crea=opts.crea;G.mrw=opts.mrw;G.creaC=opts.mrw&&opts.mrw.c||'rosso';}
   G.teams=(!G.tourGame&&ui.teams&&(n===4||n===6))?G.players.map((_,i)=>i%(n/2)):null;
   ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;
@@ -2349,7 +2377,7 @@ function resumeAsk(g){
   <div class="seg"><button data-resume="1" class="on">Sì, riprendi</button><button data-resume="0">No, da capo</button></div>`);
 }
 async function resumeGame(g){
-  hideModal();gid++;const my=gid;
+  hideModal();gid++;mazzoVia();const my=gid;
   G=g;if(G.tourGame){ui.tour=loadTour();if(!ui.tour)G.tourGame=false;}ui.level=Object.keys(LEVEL_INFO).includes(G.level)?G.level:ui.level;
   ui.last=null;ui.sel=null;ui.mode='idle';ui.logOpen=false;ui.hide=null;ui.hideStack=null;ui.dealHide=false;
   syncHeader();say('Partita ripresa.');
@@ -2378,7 +2406,7 @@ async function loop(my){
       if(c){
         setStatus('Tocca il mazzo per pescare');ui.mode='drawwait';
         document.body.classList.add('drawwait');render();
-        await new Promise(r=>{ui.drawResolve=r;});
+        await pescaTocco();
         document.body.classList.remove('drawwait');ui.mode='idle';
         if(my!==gid)return;
         setStatus(`Hai pescato il Mago ${INFO[c].name}.`);
@@ -2554,7 +2582,7 @@ document.addEventListener('click',e=>{
   }
   if(t.closest&&t.closest('#rulesCard')){SFX.modal();openRules('regole');return;}
   if(t.closest&&t.closest('#bBook')){SFX.modal();openRules('regolamento');return;}
-  if(ui.mode==='drawwait'&&ui.drawResolve&&t.closest&&(t.closest('#deckEl')||t.closest('.tcenter .zone:first-child'))){const r=ui.drawResolve;ui.drawResolve=null;SFX.tap();r();return;}
+  if(ui.mode==='drawwait'&&ui.drawResolve&&t.closest&&(t.closest('#dkb .dk')||t.closest('#deckEl')||t.closest('.tcenter .zone:first-child'))){const r=ui.drawResolve;ui.drawResolve=null;SFX.tap();r();return;}
   const hc=t.closest('.card[data-i]');
   if(hc&&ui.mode==='play'&&G&&G.turn===0&&!hc.closest('.fly')){
     const i=+hc.dataset.i;
@@ -2773,7 +2801,7 @@ document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="config.js?4d404fa035"></script>
-<script src="online.js?4d404fa035"></script>
+<script src="config.js?d872ff6ff7"></script>
+<script src="online.js?d872ff6ff7"></script>
 </body>
 </html>

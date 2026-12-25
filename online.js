@@ -650,7 +650,7 @@ async function step(r,my,e,s,pv,q){
       if(!e.no){
         setStatus('Tocca il mazzo per pescare');ui.mode='drawwait';document.body.classList.add('drawwait');render();
         const hd=$('#hand');if(hd)hd.scrollLeft=hd.scrollWidth;
-        await new Promise(x=>{ui.drawResolve=x;});document.body.classList.remove('drawwait');ui.mode='idle';if(my!==gid)return;
+        await pescaTocco();document.body.classList.remove('drawwait');ui.mode='idle';if(my!==gid)return;
         setStatus(`Hai pescato il Mago ${INFO[pv].name}.`);await fxDraw(0,pv);if(my!==gid)return;ui.hide=null;
       }
       render();
