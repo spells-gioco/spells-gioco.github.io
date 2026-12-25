@@ -28,7 +28,7 @@ let risQ=[],risB=false; // risultati da mandare alla classifica
 /* ----- registrazione ----- */
 let lastSent='',loaded=0;
 async function sync(){
-  if(!N.uid||N.me===undefined||N.st==='no'||loaded<3||!hasProfile())return;
+  if(N.elim||!N.uid||N.me===undefined||N.st==='no'||loaded<3||!hasProfile())return;
   const name=clean(myName()),av=myAv(),from=LS.getItem('spells_from');
   const p={name,g:myGender(),dev:dev(),rec:recCode()};if(okAv(av))p.av=av;if(from)p.from=from;
   const k=JSON.stringify(p);
@@ -56,7 +56,7 @@ au.onAuthStateChanged(async u=>{
 });
 let conn=false;ref('.info/connected').on('value',s=>{conn=s.val()===true;N.on=conn;if(!conn)onKey='';if(conn&&R0){presence();if(R0.open&&!R0.guest)showLobby(R0);}meOnline();bar();paint();});
 function check(){
-  if(loaded<3)return;
+  if(loaded<3||N.elim)return;
   if(N.st==='no')LS.setItem('spells_block','1');else LS.removeItem('spells_block');
   block(N.st==='no');if(N.st==='no')return;
   if(!N.me&&LS.getItem('spells_reg')===N.uid&&hasProfile()){ // eliminato dal gestore
@@ -81,8 +81,7 @@ startMenu=function(){
   if(pc)pc.insertAdjacentHTML('afterend',`<button class="big" id="oOpen" style="margin:10px 0 4px">${IC('chat')}Gioca Online</button><p class="hint" id="oSt"></p>
   <button class="big" id="oCl" type="button" data-ocl="" style="margin:0 0 14px" hidden>${IC('trophy')}Classifica</button>
   <div class="oinv"><b>Invita un amico a giocare</b><span>Mandagli il link: crea il suo giocatore e vi sfidate.</span><div class="pbtns"><button id="oShare" type="button">${IC('chat')}Invita</button><button id="oLink" type="button">${IC('clip')}Copia il link</button></div></div>
-  <div id="oMz" hidden><div class="omazzo"><img src="img/mazzo.jpg" alt="Sacchetto nero, mazzo di carte Spells e cinque carte dei maghi" width="1040" height="507"><b>Ti piace Spells?<br>Chiedi il mazzo vero!</b><span>Le carte da tenere in mano, con il loro sacchetto.</span><button class="big" id="oVoglio" type="button">Lo voglio</button></div>
-  <button class="big" id="oScrivi" type="button" style="margin:0 0 14px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button></div>`);
+  <div id="oMz" hidden><div class="omazzo"><img src="img/mazzo.jpg" alt="Sacchetto nero, mazzo di carte Spells e cinque carte dei maghi" width="1040" height="507"><b>Ti piace Spells?<br>Chiedi il mazzo vero!</b><span>Le carte da tenere in mano, con il loro sacchetto.</span><button class="big" id="oVoglio" type="button">Lo voglio</button></div></div>`);
   {const c=$('#oCl'),l=$('#mLtd');if(c&&l)c.after(l);}
   sync();paint();msgPaint();
   {const c=$('#mLtd')||$('#oCl');if(c&&feste()&&!$('#oNat'))c.insertAdjacentHTML('afterend','<button class="big ins" id="oNat" type="button">Rivedi Babbo Natale</button>');}
@@ -93,7 +92,7 @@ const _prof=profileScreen;
 let gia=0,nuovoG=0;
 function codMostra(){ // appena creato il giocatore: il codice c'è già, qui lo si vede e lo si copia
   showModal(`<h2>Giocatore creato!</h2><div class="mecard">${meAvHTML()}<b>${myName()}</b></div><p>Questo è il tuo codice di recupero. Il gioco lo ha già salvato:</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>
-  <div class="gibox"><span>Serve per ritrovare il tuo giocatore se cambi telefono o metti l’icona. Non darlo a nessuno.</span><small>Lo rivedi quando vuoi: nel menu tocca la tua foto in alto a destra.</small></div><button class="big" id="giOk" type="button" style="margin-top:14px">Ho capito, vai al menu</button>`);
+  <div class="gibox"><span>Serve per ritrovare il tuo giocatore se cambi telefono o metti l’icona. Non darlo a nessuno.</span><small>Lo rivedi quando vuoi: tocca l’ingranaggio in alto, poi «Il mio codice».</small></div><button class="big" id="giOk" type="button" style="margin-top:14px">Ho capito, vai al menu</button>`);
 }
 const LET='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3.500 7l8.500 6.500L20.500 7"/></svg>';
 function giaMod(h){gid++;ui.mode='idle';ui.pedit=false;{const bx=$('#bExit');if(bx)bx.hidden=true;}showModal(h);giaPaint();}
@@ -305,7 +304,7 @@ const _mem=meMenu;meMenu=function(){_mem();const c=$('#modal .mecard');if(!c||!m
 const andr=/Android/.test(navigator.userAgent),instSi=()=>!casa&&!!(window.INST||iOS||(andr&&LS.getItem('spells_inst')!=='1'));
 const SHI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 6.500L12 2.500l4 4M7 10H5.500v11h13V10H17"/></svg>',PTI='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.500" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.500" cy="12" r="2"/></svg>',PIU='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><path d="M12 8v8M8 12h8"/></svg>',SCA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7.500 10l4.500 4.500L16.500 10M4.500 17v3.500h15V17"/></svg>';
 window.instVedi=fatto=>{const b=$('#oIns');if(b&&!instSi())b.remove();else if(!b)instTasto();if(fatto){toast('Fatto! Trovi Spells tra le app del telefono.');const g=$('#insg');if(g)g.remove();}};
-function instTasto(){const c=$('#mLtd')||$('#oCl');if(!c||!$('#oCl')||!ui.menu||!instSi()||$('#oIns'))return;c.insertAdjacentHTML('afterend',`<button class="big ins" id="oIns" type="button">${SCA}Scarica Spells</button>`);}
+function instTasto(){} // Scarica Spells sta nelle Impostazioni
 /* schermata dopo il logo, prima del menu: a ogni apertura; con la X torna il giorno dopo */
 let insV=0;const insO=()=>new Date().toLocaleDateString('sv');
 function instVia(){const e=$('#insb');if(e){e.classList.add('via');e.id='';setTimeout(()=>e.remove(),380);}}
@@ -407,28 +406,65 @@ function msgPaint(){
   const z=$('#oMz');if(z)z.hidden=!(MS&&hasProfile());
   const n=msNew(),b=document.querySelector('#oScrivi .nbad');if((ui.meN||0)!==n){ui.meN=n;drawMe();}
   if(MS&&navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
-  if(b){b.hidden=!n;b.textContent=n;$('#oScrT').textContent=n?'Il team ti ha risposto':msL().length?'I tuoi messaggi al team':'Scrivi al team di Spells';}
+  if(b){b.hidden=!n;b.textContent=n;$('#oScrT').textContent=n?'Lo staff ti ha risposto':'Scrivi allo staff';}
   const e=$('#msL');if(e){const L=msL();
     e.innerHTML=L.map(m=>`<div class="ms ${m.da==='t'?'mt':'mg'}"><small>${m.da==='t'?'Team di Spells':'Tu'}, ${when(m.t)}</small>${txt(m.x)}</div>`).join('');
     const u=L[L.length-1],w=$('#msW');w.hidden=!u||u.da==='t';
     $('#msN').textContent=u?'Vuoi aggiungere qualcosa?':$('#giNome')?'Aiutaci a capire che sei tu':'Il tuo messaggio';
     if(n)letto();
-  }else if(n&&n!==msSeen&&!$('#mAnch')&&!(G&&G.net&&!G.over)&&!$('#splash'))toast('Il team di Spells ti ha risposto: lo trovi nel menu, in alto a destra.');
+  }else if(n&&n!==msSeen&&!$('#mAnch')&&!(G&&G.net&&!G.over)&&!$('#splash'))toast('Lo staff di Spells ti ha risposto: lo trovi nel menu, in alto a destra.');
   msSeen=n;
+}
+/* ----- Impostazioni: si aprono dall'ingranaggio in alto. Ogni cosa sta solo qui ----- */
+const sv0=(d,x='')=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IMI={ing:sv0('<path d="M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),cam:sv0('<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>'),chi:sv0('<circle cx="8" cy="15.500" r="4.500"/><path d="M11.200 12.300L20 3.500M16 7.500l3 3"/>'),scu:sv0('<path d="M12 3l8 3v6c0 4.500-3.200 7.700-8 9-4.800-1.300-8-4.500-8-9V6z"/>'),ces:sv0('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>')};
+const imR=(id,ic,t,s,x='')=>`<button class="imr${x}" id="${id}" type="button">${ic}<span><b>${t}</b><small>${s}</small></span></button>`;
+saveMenu=function(){
+  gid++;const nt=ntfSi();
+  showModal(`<h2>Impostazioni</h2><div class="ims">
+  ${casa?'':imR('oIns',SCA,'Scarica Spells','Mette l\'icona di Spells sul tuo telefono.')}
+  ${nt?imR('imNo',IMI.cam,'Notifiche attive','Ti avvisiamo quando qualcuno ti sfida.'):APUB&&N.me&&APG?imR('oNtf',IMI.cam,'Attiva le notifiche','Ti avvisiamo quando qualcuno ti sfida.'):''}
+  ${LS.getItem('spells_reg')?imR('imCod',IMI.chi,'Il mio codice','Serve per ritrovare il tuo giocatore su un altro telefono.'):''}
+  ${MS?`<button class="imr" id="oScrivi" type="button">${IC('chat')}<span><b id="oScrT">Scrivi allo staff</b><small>Hai un problema o una domanda? Scrivici.</small></span><i class="nbad" hidden></i></button>`:''}
+  ${imR('svCalmo2',IC('bolt'),'Animazioni: '+(REDUCED?'ridotte':'complete'),REDUCED?'Tocca per rimetterle tutte.':'Tocca se il gioco va lento.')}
+  ${imR('imPri',IMI.scu,'Privacy','Quali dati usa Spells.')}
+  ${LS.getItem('spells_reg')?imR('imEl',IMI.ces,'Elimina il mio account','Cancella per sempre il tuo giocatore.',' imx'):''}
+  </div><button class="big" id="tBack" type="button" style="margin-top:12px">Torna al menu</button>`);msgPaint();
+};
+function imCodice(){
+  showModal(`<h2>Il mio codice</h2><p>Con questo codice ritrovi il tuo giocatore se cambi telefono. <b>Non darlo a nessuno.</b></p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div>
+  <div class="gibox" style="margin-top:18px"><b>Hai già un altro giocatore?</b><span>Scrivi qui il suo codice. Prende il posto di quello che stai usando.</span><div class="pbox"><input id="rcIn" type="text" maxlength="16" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Codice dell'altro giocatore" placeholder="ABCD-EFGH-JKLM"><button id="rcGo" type="button" class="cdb">Recupera</button></div><p class="hint" id="rcMsg" role="status"></p></div>
+  <button class="big" id="imI" type="button" style="margin-top:14px">Indietro</button><button id="tBack" type="button" hidden>Torna al menu</button>`);
+}
+/* ingranaggio in alto, accanto alla foto: si vede solo nel menu */
+{const m=$('#bMe');if(m)m.insertAdjacentHTML('beforebegin',`<button id="bImp" class="ghost ic" type="button" title="Impostazioni" aria-label="Impostazioni">${IMI.ing}</button>`);}
+/* eliminare l'account: due conferme, poi via giocatore, codice, elenco e avvisi */
+function elChiedi(n){
+  document.querySelectorAll('#oel').forEach(e=>e.remove());SFX.back();
+  if(CR[N.uid])return sheet('oel',`<h2>Sei un creatore</h2><p>Il giocatore di un creatore lo può eliminare solo chi gestisce Spells.</p><button class="big" data-ox="1" type="button">Ho capito</button>`);
+  sheet('oel',n===1?`<h2>Vuoi eliminare il tuo account?</h2><div class="mecard">${meAvHTML()}<b>${myName()}</b></div><p>Perdi tutto:</p><ul class="ell"><li>il tuo giocatore e la sua foto</li><li>i tuoi punti in classifica</li><li>le carte che hai sbloccato</li></ul><button class="big" data-ox="1" type="button">No, lo tengo</button><button class="big elx" id="elA" type="button">Voglio eliminarlo</button>`
+   :`<h2>Sei proprio sicuro?</h2><p><b>Non si può tornare indietro.</b> Nemmeno con il tuo codice.</p><button class="big" data-ox="1" type="button">No, lo tengo</button><button class="big elx" id="elB" type="button">Sì, elimina per sempre</button><p class="hint" id="elM" role="status"></p>`);
+}
+async function elFai(b){
+  const say3=t=>{const m=$('#elM');if(m)m.textContent=t;};if(!conn)return say3('Serve la linea per eliminare l\'account. Riprova quando sei collegato.');
+  b.disabled=true;say3('Elimino…');N.elim=1;const u=N.uid,m={};['players/','elenco/','online/','avvisi/pg/'].forEach(p=>m[p+u]=null);const rc=LS.getItem('spells_rec');if(rc)m['rec/'+rc]=null;
+  let ok=await tenta(presto(db.ref().update(m),9000));if(!ok){N.elim=0;b.disabled=false;return say3('Non ci sono riuscito, non ho cancellato niente. Riprova tra poco.');}
+  try{Object.keys(localStorage).filter(k=>k.startsWith('spells')).forEach(k=>localStorage.removeItem(k));}catch(_){}
+  G=null;ui.tour=null;try{await presto(firebase.auth().signOut(),4000);}catch(_){}
+  document.querySelectorAll('.osheet').forEach(e=>e.remove());sheet('oelf',`<h2>Account eliminato</h2><p>Il tuo giocatore non c'è più. Se vuoi tornare a giocare, ne crei uno nuovo.</p><button class="big" id="elF" type="button">Va bene</button>`);
 }
 /* avatar in alto a destra: numerino rosso e risposta a un tocco */
 const _me=meMenu;
 meMenu=function(){
   if(R0||KN)return toast('Prima chiudi la stanza con la X.');
   if(msNew())return msgScreen();
-  _me();{const m=document.querySelector('#modal .mecard');if(m&&LS.getItem('spells_reg'))m.insertAdjacentHTML('afterend',`<p>Il tuo codice di recupero</p><div class="pbox"><b class="ncode corto">${recShow(recCode())}</b><button id="rcCopy" type="button" class="cdb">Copia</button></div><p class="hint">È sempre lo stesso: con questo ritrovi il tuo giocatore su un altro telefono. Non darlo a nessuno.</p>`);}
-  const b=$('#modal #tBack');if(b&&MS)$('#modal #svOpen').insertAdjacentHTML('afterend',`<button class="big" id="oScrivi" type="button" style="margin-top:8px">${IC('chat')}<span id="oScrT">Scrivi al team di Spells</span><i class="nbad" hidden></i></button>${ntfPuo()?`<button class="big" id="oNtf" type="button" style="margin-top:8px">Attiva le notifiche</button>`:''}`);msgPaint();
+  _me();const b=$('#modal #svOpen');if(b)b.remove();
 };
 /* appena si apre il gioco: guarda che il team ti ha risposto */
 function msgPop(){
   if(!msNew()||R0||KN||!$('#mAnch')||$('#modal').hidden||$('#splash')||$('#omsg')||document.querySelector('.osheet,#osfida,#nblock,#insb,#insg'))return;
   const L=msL().filter(m=>m.da==='t'&&m.t>(MI.lp||0)),u=L[L.length-1];if(u.t===msgPop.t)return;msgPop.t=u.t;
-  sheet('omsg',`<h2>Il team di Spells ti ha risposto!</h2><div class="ms mt">${L.map(m=>txt(m.x)).join('<br><br>')}</div><button class="big" data-omr="1" type="button">Rispondi</button><button class="big" data-ox="1" data-oml="1" type="button" style="margin-top:8px;opacity:.85">Ho letto</button>`);SFX.turn();
+  sheet('omsg',`<h2>Lo staff di Spells ti ha risposto!</h2><div class="ms mt">${L.map(m=>txt(m.x)).join('<br><br>')}</div><button class="big" data-omr="1" type="button">Rispondi</button><button class="big" data-ox="1" data-oml="1" type="button" style="margin-top:8px;opacity:.85">Ho letto</button>`);SFX.turn();
 }
 setInterval(msgPop,900);
 /* ----- notifiche sul telefono del giocatore ----- */
@@ -463,7 +499,7 @@ function ntfChiedi(){
 async function ponte(){ // preparo il passaggio del giocatore verso l'icona: vale un'ora, una volta sola
   if(ponte.t&&Date.now()-ponte.t<3000000)return;ponte.t=Date.now();
   try{const k=Array.from({length:24},()=>AB[rnd(32)]).join('');await ref('ponte/'+k).set({a:JSON.stringify(au.currentUser.toJSON()),d:svExport(),r:recCode(),t:TS});history.replaceState(null,'',location.pathname+'?k='+k);}
-  catch(_){ponte.t=0;const e=$('#nfE');if(e)e.textContent='Prima di farlo copia il codice di recupero da «Salvataggio e dati»: ti servirà per ritrovare il giocatore.';}
+  catch(_){ponte.t=0;const e=$('#nfE');if(e)e.textContent='Prima di farlo copia il codice di recupero dalle Impostazioni: ti servirà per ritrovare il giocatore.';}
 }
 function ntfPop(){ // all'apertura, al massimo una volta ogni 3 giorni
   if(!ntfPuo()||Date.now()-(+LS.getItem('spells_ntf')||0)<259200000||msNew()||R0||KN||!$('#mAnch')||$('#modal').hidden||$('#splash')||document.querySelector('.osheet,#osfida,#nblock,#insb,#insg'))return;ntfChiedi();
@@ -471,7 +507,7 @@ function ntfPop(){ // all'apertura, al massimo una volta ogni 3 giorni
 setInterval(ntfPop,1500);
 function msgScreen(k){
   const ch=[['mazzo','Vorrei il mazzo'],['altro','Informazioni'],['problema','Un problema']];msgScreen.k=k||'altro';
-  showModal(`<h2>Scrivi al team</h2><div id="msL"></div><p class="mwait" id="msW" hidden><b>Abbiamo mandato il tuo messaggio al team.</b> Attendi la loro risposta: quando arriva te lo diciamo appena apri il gioco, e vedi un numerino rosso sul tuo avatar in alto a destra.</p>
+  showModal(`<h2>Scrivi allo staff</h2><div id="msL"></div><p class="mwait" id="msW" hidden><b>Abbiamo mandato il tuo messaggio allo staff.</b> Attendi la loro risposta: quando arriva te lo diciamo appena apri il gioco, e vedi un numerino rosso sul tuo avatar in alto a destra.</p>
   <p id="msN">Il tuo messaggio</p><div class="seg" id="msK">${ch.map(([c,t])=>`<button type="button" data-msk="${c}" class="${msgScreen.k===c?'on':''}">${t}</button>`).join('')}</div>
   <textarea id="msX" maxlength="600" rows="4" aria-label="Il tuo messaggio" placeholder="${msgScreen.k==='problema'?'Che cosa succede? Scrivi anche in che schermata eri.':'Scrivi qui'}">${msgScreen.k==='mazzo'&&!msL().some(m=>m.k==='mazzo')?MSK.mazzo:''}</textarea>
   <p class="hint">Lo legge solo chi gestisce Spells. Non scrivere password o codici. Se hai meno di 14 anni, per il mazzo chiedi prima a un genitore.</p><p class="hint" id="msE" role="alert" style="color:#ffb3a8;min-height:0"></p>
@@ -765,7 +801,7 @@ setInterval(()=>{if(!nataleOra())return;filmPrepara();if(!document.hidden&&liber
 /* novità del 25 dicembre 2026: una volta sola per giocatore, quando apre il gioco ed è libero nel menu */
 setInterval(()=>{const v=$('#onov');if(v&&!ui.menu){v.remove();LS.removeItem('spells_novt');} // parte una sfida: l'avviso torna al prossimo menu
   if(LS.getItem('spells_novt')==='1'||document.hidden||!hasProfile()||!can()||nataleOra()||!libero()||$('#insb'))return;LS.setItem('spells_novt','1');SFX.confirm();
-  sheet('onov',`<h2>Novità in Spells!</h2><div class="nvb"><b>${IC('trophy')}Punti anche offline</b><p>Fai punti in classifica anche contro il computer, con il <b>Torneo Offline</b>. Hai una prova al giorno.</p><p>Ogni avversario che batti ti dà <b>1 punto</b> a livello Medio e <b>2</b> a livello Difficile.</p><p>Le regole sono in <b>Classifica</b>, alla voce «Come si fanno i punti».</p></div><div class="nvb"><b>${IC('unlock')}Carte limitate</b><p>Vinci il torneo da 32 e ne scegli una. Vinci quello da 64 e le prendi tutte e tre.</p></div><div class="nvb"><b>${IC('play')}Menu nuovo</b><p>In alto trovi <b>Gioca Offline</b>, <b>Torneo Offline</b> e <b>Gioca Online</b>. Le carte limitate sono sotto la Classifica.</p></div><button class="big" data-ox="1" type="button">Ho capito</button>`);},900);
+  sheet('onov',`<h2>Novità in Spells!</h2><div class="nvb"><b>${IC('trophy')}Punti anche offline</b><p>Fai punti in classifica anche contro il computer, con il <b>Torneo Offline</b>. Hai una prova al giorno.</p><p>Ogni avversario che batti ti dà <b>1 punto</b> a livello Medio e <b>2</b> a livello Difficile.</p><p>Le regole sono in <b>Classifica</b>, alla voce «Come si fanno i punti».</p></div><div class="nvb"><b>${IC('unlock')}Carte limitate</b><p>Vinci il torneo da 32 e ne scegli una. Vinci quello da 64 e le prendi tutte e tre.</p></div><div class="nvb"><b>${IC('play')}Menu nuovo</b><p>In alto trovi <b>Gioca Offline</b>, <b>Torneo Offline</b> e <b>Gioca Online</b>. L'ingranaggio in alto apre le <b>Impostazioni</b>.</p></div><button class="big" data-ox="1" type="button">Ho capito</button>`);},900);
 const feste=()=>Date.now()>=NAT&&Date.now()<NAT+13*864e5&&LS.getItem('spells_nat')==='26';
 function rivedi(b){b.disabled=true;b.textContent='Sta arrivando…';filmPrepara();const t=Date.now(),i=setInterval(()=>{if(NF&&NF.ok||Date.now()-t>20000){clearInterval(i);if(b.isConnected){b.disabled=false;b.textContent='Rivedi Babbo Natale';}if(NF&&NF.ok&&!$('#natale')&&$('#mAnch')&&!R0)filmNatale(esc(clean(myName(),'mago')),c=>{if(c)clApri();});else if(!NF||!NF.ok)toast('La linea è lenta: riprova tra poco.');}},200);}
 /*FINE NATALE*/
@@ -967,7 +1003,7 @@ async function recover(){
 }
 document.addEventListener('click',ev=>{
   const t=ev.target;if(!t.closest)return;const h=(q,f)=>{const e=t.closest(q);if(!e||e.disabled)return false;ev.stopImmediatePropagation();ev.preventDefault();SFX.tap();f(e);return true;};
-  h('#oOpen',()=>onlineMenu())||h('#tPun',torVia)||h('#tAbb',()=>{clearTour();const g=loadSave();if(g&&g.tourGame)clearSave();tourSetup();})||h('[data-ocl]',e=>clApri(e.dataset.ocl))||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>{const u=e.dataset.opl;if(e.closest('#ochi'))unsheet();plAsk(u);})||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf,!!e.dataset.am);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',()=>sheet('ochi',`<h2>Che partita vuoi?</h2><p>Chi entra nella stanza lo vede prima.</p><button class="big" data-onw="0" type="button">Stanza a punti</button><button class="big ami" data-onw="1" type="button">Stanza amichevole</button><button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>`))||h('[data-onw]',e=>{e.disabled=true;const am=e.dataset.onw==='1';unsheet();createRoom('',am);})||h('#cdGo',codUsa)||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
+  h('#oOpen',()=>onlineMenu())||h('#imCod',()=>{SFX.tap();imCodice();})||h('#bImp',()=>{if(!hasProfile())return;if(R0||KN)return toast('Prima chiudi la stanza con la X.');SFX.tap();saveMenu();})||h('#imI',()=>{SFX.back();saveMenu();})||h('#imPri',()=>{SFX.tap();window.open('privacy.html','_blank','noopener');})||h('#imNo',()=>{SFX.tap();toast('Per spegnerle vai nelle impostazioni del telefono, alla voce Notifiche.');})||h('#svCalmo2',()=>{SFX.tap();setCalmo(!REDUCED);LS.setItem('spells_calmo',REDUCED?'1':'0');saveMenu();})||h('#imEl',()=>elChiedi(1))||h('#elA',()=>elChiedi(2))||h('#elB',elFai)||h('#elF',()=>location.reload())||h('#tPun',torVia)||h('#tAbb',()=>{clearTour();const g=loadSave();if(g&&g.tourGame)clearSave();tourSetup();})||h('[data-ocl]',e=>clApri(e.dataset.ocl))||h('#oVoglio',()=>msgScreen('mazzo'))||h('#oScrivi',()=>msgScreen())||h('[data-msk]',e=>{const v=$('#msX').value;msgScreen(e.dataset.msk);if(v.trim()&&v!==MSK.mazzo)$('#msX').value=v;})||h('#msGo',msgSend)||h('[data-opl]',e=>{const u=e.dataset.opl;if(e.closest('#ochi'))unsheet();plAsk(u);})||h('#oPl',plList)||h('#oShare',share)||h('#oLink',()=>copy(passa(),'Link copiato: ora incollalo al tuo amico!'))||h('#nfGo',ntfAttiva)||h('#oNtf',ntfChiedi)||h('[data-omr]',()=>{$('#omsg').remove();msgScreen();})||h('[data-ox]',e=>{if(e.dataset.oml)letto();e.closest('.osheet').remove();})||h('[data-ow]',e=>{chW[e.dataset.ow]=1;unsheet();toast('Va bene: ti avviso appena si libera.');})||h('[data-osf]',e=>{e.disabled=true;challenge(e.dataset.osf,!!e.dataset.am);})||h('[data-osa]',e=>chAns($('#osfida').dataset.c,e.dataset.osa==='1'))||h('#oFind',findRooms)||h('#oNew',()=>sheet('ochi',`<h2>Che partita vuoi?</h2><p>Chi entra nella stanza lo vede prima.</p><button class="big" data-onw="0" type="button">Stanza a punti</button><button class="big ami" data-onw="1" type="button">Stanza amichevole</button><button class="big" data-ox="1" type="button" style="margin-top:8px;opacity:.85">Annulla</button>`))||h('[data-onw]',e=>{e.disabled=true;const am=e.dataset.onw==='1';unsheet();createRoom('',am);})||h('#cdGo',codUsa)||h('#oPrivT',setPriv)||h('[data-osi]',e=>answer(e.dataset.osi,true))||h('[data-ono]',e=>answer(e.dataset.ono,false))||h('#oKx',()=>{knockStop();onlineMenu();})||h('[data-oj]',e=>{e.disabled=true;joinRoom(e.dataset.oj);})||h('#oAskGo',e=>joinRoom(e.dataset.c))||h('#oBackR',()=>joinRoom(LS.getItem('spells_room')))||h('#oMenu',()=>startMenu())
   ||h('#oWa',()=>window.open('https://wa.me/?text='+encodeURIComponent(invite(R0.c)),'_blank'))||h('#oCp',()=>copy(invite(R0.c),'Invito copiato!'))||h('#oNat',e=>{SFX.tap();rivedi(e);})||h('#oIns',()=>{SFX.confirm();instVai();})||h('#rcCopy',()=>copy(recShow(recCode()),'Codice copiato!'))||h('#rcGo',recover)||h('#giSi',()=>{SFX.tap();giaCodice();})||h('#giNo',()=>{SFX.tap();gia=nuovoG=1;profileScreen(false);})||h('#giScrivi',()=>{SFX.tap();giaPosta();})||h('#giPosta',()=>{SFX.tap();giaPosta();})||h('#giCod',()=>{SFX.tap();giaCodice();})||h('#giUsa',e=>{SFX.confirm();giaCodice(e.dataset.c);recover();})||h('#giOk',()=>{SFX.confirm();startMenu();})||h('#giInd',()=>{SFX.tap();giaChiedi();})
   ||h('#oLeave',leaveRoom)||h('#oQuit',()=>{$('#xconf').remove();leaveRoom();})||h('#oOut',()=>{$('#xconf').remove();startMenu();})
   ||h('#oRe',e=>{e.disabled=true;$('#oReT').textContent='Aspetto '+G.players[1].name+'…';send(R0,R0.L,{k:'re'});});
@@ -987,7 +1023,7 @@ body:has(#giOk) #ntoast{visibility:hidden}#ocl h2{margin-bottom:20px}#giScrivi s
 .ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}.opl{min-width:0;background:#150f30;border:1px solid #a68232;border-radius:14px;padding:10px 4px 8px;text-align:center;color:#f1e3b8;font:inherit}.opl .av{display:block;width:64px;height:64px;margin:0 auto 7px;border-radius:50%;background-size:cover;border:3px solid #3cc47a;font-size:24px;box-sizing:border-box}.opl b{display:block;font-size:13px;line-height:1.15;color:#ffe08a;overflow-wrap:anywhere}.opl small{display:block;font-size:12px;color:#8fe3b4;margin-top:1px}.opl.s1 .av,.opl.s2 .av{border-color:#e08a3c;filter:saturate(.5)}.opl.s1 small,.opl.s2 small{color:#ffb67a}.opl.s3{border-color:#4a4070}.opl.s3 .av{border-color:#77709a;filter:grayscale(.85) brightness(.75)}.opl.s3 b{color:#c9c0dc}.opl.s3 small{color:#9d95b8}.ogt{display:flex;align-items:center;gap:7px;font-weight:600;color:#b7b0cc!important;margin:12px 0 4px!important;text-align:left}.ogt::before{content:'';width:10px;height:10px;border-radius:50%;background:#77709a}.ogt.on{color:#8fe3b4!important}.ogt.on::before{background:#3cc47a}.ogt.cr{color:#ffe08a!important}.ogt.cr::before{background:#ffd166}.opl{position:relative}.opl.cr{border:2px solid #ffd166;background:linear-gradient(#33246b,#1a1138)}.opl.mago .av{border-color:#ffd166}.opl.mago small{color:#ffe08a}.crb{position:absolute;left:50%;top:-9px;transform:translateX(-50%);font:700 11px/1 system-ui,sans-serif;font-style:normal;color:#241700;background:linear-gradient(#ffe08a,#c9973a);border-radius:8px;padding:4px 8px}.ogrid .opl.cr{margin-top:8px;padding-top:15px}#ochi .crn,#osfida .crn,.ochw .crn{display:inline-block;font-weight:700;font-size:13px;color:#241700;background:linear-gradient(#ffe08a,#c9973a);border-radius:9px;padding:4px 12px;margin:0 0 8px}.oroom .crs{display:block;color:#ffe08a}
 .oinv{background:#150f30;border:1px solid #a68232;border-radius:14px;padding:12px;margin:12px 0 16px}.oinv b{display:block;color:#ffe08a;font-size:16px}.oinv span{display:block;font-size:13px;color:#d8ccaa;margin:2px 0 10px}.oinv .pbtns{margin:0}
 .omazzo{background:#fff;border-radius:14px;padding:8px 12px 14px;margin:0 0 12px;text-align:center;border:2px solid #e9c46a}.omazzo img{display:block;width:100%;height:auto}.omazzo b{display:block;color:#2a1a52;font-size:19px;line-height:1.2;margin:6px 0 2px}.omazzo span{display:block;text-wrap:balance;color:#4a4060;font-size:14px;margin:0 0 10px}
-#oScrivi{position:relative}
+body:not(.inmenu) #bImp{display:none}#bImp svg{margin:0}@media(max-width:379px){.inmenu header .ttl img{max-width:62px}.inmenu .hbtns{gap:3px!important}.inmenu .hbtns .ic{padding:5px 6px!important;min-width:36px}.inmenu #ora{display:none!important}}@media(max-width:345px){.inmenu header .ttl img{max-width:50px}.inmenu .hbtns .ic{padding:4px!important;min-width:33px;width:33px}}#oScrivi{position:relative}#modal .ims{display:grid;gap:8px;margin:16px 0 0;padding:0;max-width:none;width:100%}#modal .imr{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:11px 13px;min-height:58px;border-radius:14px;border:1px solid #a68232;background:#150f30;color:#f1e3b8;font:inherit}.imr>svg{width:25px;height:25px;flex:none;margin:0;color:#ffe08a}.imr span{min-width:0}.imr b{display:block;color:#ffe08a;font-size:17px;line-height:1.25}.imr small{display:block;font-size:14px;line-height:1.35;color:#d8ccaa}#modal .imx{border-color:#a4483f;margin-top:8px}.imx b,.imx>svg{color:#ffb3a8!important}.osheet .elx{margin-top:10px;background:none;border:1px solid #c0564b;color:#ffb3a8;box-shadow:none;text-shadow:none}.ell{text-align:left;margin:6px 0 14px;padding-left:22px;line-height:1.5}
 .ms{border-radius:14px;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;color:#f1e3b8}.ms small{display:block;font-size:12px;color:#cbbf9d;margin-bottom:2px}.ms.mg{background:#40317c;margin-left:28px}.ms.mt{background:#17402f;border:1px solid #3cc47a;margin-right:28px}
 #modal .mwait{border:1px dashed #a68232;border-radius:14px;padding:12px;font-size:15px;line-height:1.4;color:#d8ccaa}.mwait b{color:#ffe08a}
 #msX{width:100%;box-sizing:border-box;font:16px/1.4 system-ui,sans-serif;border-radius:12px;border:1px solid #a68232;background:#0c0819;color:#fff;padding:12px;margin:10px 0 6px;resize:vertical;user-select:text;-webkit-user-select:text}

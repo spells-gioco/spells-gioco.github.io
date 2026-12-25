@@ -1881,7 +1881,6 @@ function startMenu(){
   <div id="mLtd">${daScegliere()?`<button class="big" id="lpOpen" type="button" style="margin:0 0 14px">${IC('unlock')}Scegli la tua carta</button>`:''}${ltdOwn().length?ltdChips():''}
   ${ui.ltdU?'':`${ltdOwn().length?'':`<p>${IC('lock')}Colori limitati dei creatori</p><p class="hint">Rosso, Verde e Blu con le illustrazioni speciali. </p>`}<p class="tvh">Per sbloccar${ltdOwn().length?'e anche le altre':'le'} vinci uno di questi tornei</p><div class="tvs"><button type="button" data-tv="32">${IC('trophy')}<span><b>Torneo da 32</b><small>5 scontri a livello Difficile: una carta a scelta</small></span></button><button type="button" data-tv="64">${IC('trophy')}<span><b>Torneo da 64</b><small>6 scontri a livello Difficile: tutte e tre</small></span></button></div><p class="hint">Oppure inserisci il codice che trovi nel mazzo di carte vero.</p>
   <div class="pbox"><input id="cdIn" type="text" maxlength="20" autocapitalize="characters" placeholder="Codice del mazzo"><button id="cdGo" type="button" class="cdb">Sblocca</button></div><p class="hint" id="cdMsg"></p>`}</div>
-  <button class="big" id="svOpen" style="margin-top:8px">${IC('save')}Salvataggio e dati</button>
   <div class="cpm">${COPY.lungo.replace('realizzato da ','realizzato da<br>')}</div>`);
 }
 function openField(pi){
@@ -2828,7 +2827,7 @@ document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="config.js?90bf410e6b"></script>
-<script src="online.js?90bf410e6b"></script>
+<script src="config.js?e3ba7d6947"></script>
+<script src="online.js?e3ba7d6947"></script>
 </body>
 </html>
