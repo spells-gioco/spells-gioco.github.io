@@ -140,6 +140,9 @@ h1 img{height:30px;width:auto;display:block;filter:drop-shadow(0 1px 2px #000)}
 #wedgeHL{fill:rgba(255,214,110,.28);stroke:rgba(255,226,150,.8);stroke-width:1px;vector-effect:non-scaling-stroke;animation:wdg 1.4s ease-in-out infinite;transition:all .3s}
 @keyframes wdg{50%{fill:rgba(255,214,110,.5)}}
 
+#modal h2.mof{margin:2px 0 4px;padding:13px 10px;border-radius:14px;border:1.5px solid var(--gold);background:linear-gradient(#4a3a86,#2a1d58);font-size:clamp(19px,5.6vw,26px);line-height:1.2;text-align:center;color:#ffe08a;box-shadow:0 0 18px rgba(255,214,110,.25)}#modal p.mofh{text-align:center;margin:0 0 12px;font-size:15px}#mLtd{margin:20px 0 22px}#mLtd>p:first-child{margin-top:0}
+#modal h2.mof{font-size:clamp(15px,4.6vw,18px);letter-spacing:.03em;white-space:nowrap;margin-right:44px;padding-left:6px;padding-right:6px}
+#lpk{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 35%,#3a2a78,#120c28 75%);overflow:auto;transition:opacity .4s}#lpk.out{opacity:0}.lpt{font:700 27px/1.2 'Cinzel',serif;color:#ffe08a;text-align:center}#lpk p{margin:0;color:#e6dcc0;text-align:center;font-size:16px}.lpr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:430px}.lpr button{min-width:0;padding:6px 6px 9px;border-radius:14px;border:2px solid #7d68b8;background:#150f30;color:#d8ccaa;font:inherit;text-align:center}.lpr span{display:block;aspect-ratio:5/7;border-radius:9px;background:50% 20%/cover}.lpr b{display:block;margin-top:6px;color:#ffe08a;font-size:16px}.lpr small{font-size:12px}.lpr .on{border-color:#ffd166;box-shadow:0 0 20px rgba(255,209,102,.6);transform:translateY(-4px)}.lpr :disabled{opacity:.45}#lpk .big{width:100%;max-width:430px}#lpk .big:disabled{opacity:.55}#tCnt{margin:8px 0 10px}.tpu{display:block;margin-top:4px;color:#ffe08a;font-weight:700;font-size:18px}@media(max-height:480px){.lpr{max-width:300px}#lpk{justify-content:flex-start;gap:8px}}
 body.mazzov #deckEl{visibility:hidden}
 #dkb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding-bottom:9vh}
 #dkb .dd{position:absolute;inset:0;background:radial-gradient(circle at 50% 44%,rgba(10,5,32,.5),rgba(5,3,16,.82));animation:cgI .3s both}
@@ -1134,7 +1137,7 @@ const LEVEL_INFO={
   medio:{label:'Medio',desc:'Ragiona, ma ogni tanto sbaglia e non fa combo.'},
   difficile:{label:'Difficile',desc:'Pianifica le combo, ti ferma quando sei vicino a vincere.'}
 };
-const SVKEYS=['spells_name','spells_profile','spells_avatar','spells_gender','spells_level','spells_ltd','spells_ltd_sel','spells_ltd_unlocked','spells_teams','spells_fast','spells_snd','spells_tour_v1','spells_save_v1'];
+const SVKEYS=['spells_name','spells_profile','spells_avatar','spells_gender','spells_level','spells_ltd','spells_ltd_sel','spells_ltd_unlocked','spells_ltd_own','spells_ltd_pick','spells_tour_g','spells_novt','spells_teams','spells_fast','spells_snd','spells_tour_v1','spells_save_v1'];
 let G=null,gid=0;
 /* ===== Memoria del gioco: telefono + salvataggio privato dell'account ===== */
 const LS=(()=>{
@@ -1187,7 +1190,10 @@ try{ui.ltd=LS.getItem('spells_ltd')==='1';ui.ltdU=LS.getItem('spells_ltd_unlocke
 /* carte limitate: tutte e tre con il codice o vincendo un torneo grande; una sola se il gestore ti ha nominato creatore */
 const LC=['rosso','verde','blu'];
 function ltdLoad(){let v=null;try{v=JSON.parse(LS.getItem('spells_ltd_sel')||'null');}catch(_){}ui.ltdS=v&&typeof v==='object'?v:Object.fromEntries(LC.map(c=>[c,!!ui.ltd]));const k=LS.getItem('spells_cr');ui.crC=LC.includes(k)?k:null;}
-const ltdOwn=()=>ui.ltdU?LC.slice():ui.crC?[ui.crC]:[];
+const ltdVinte=()=>{try{const v=JSON.parse(LS.getItem('spells_ltd_own')||'[]');return Array.isArray(v)?v.filter(c=>LC.includes(c)):[];}catch(_){return [];}};
+const ltdOwn=()=>ui.ltdU?LC.slice():LC.filter(c=>ui.crC===c||ltdVinte().includes(c));
+const ltdMancano=()=>LC.filter(c=>!ltdOwn().includes(c));
+const daScegliere=()=>LS.getItem('spells_ltd_pick')==='1'&&ltdMancano().length>0;
 ltdLoad();
 function ltdChips(){const own=ltdOwn();return `<p>${IC('unlock')}Le tue carte limitate</p><p class="hint">Tocca una carta per usarla o rimettere quella normale. Le regole non cambiano.</p><div class="lcs">${LC.map(c=>{const o=own.includes(c),on=o&&ui.ltdS[c];return `<button type="button" data-lc="${c}" ${o?'':'disabled'} aria-pressed="${!!on}" class="${on?'on':''}"><span class="lci cre-${c} c-${c}"></span><b>${INFO[c].name}</b><small>${o?(on?'in uso':'non in uso'):'bloccata'}</small>${ui.crC===c?'<i>La tua</i>':''}</button>`;}).join('')}</div>`;}
 /* c: colore dato dal gestore, oppure null */
@@ -1853,23 +1859,28 @@ function profileScreen(edit){
   <button class="big" id="pSave" style="margin-top:10px">${IC('save')}Salva giocatore</button>
   ${edit?'<button class="big" id="pCancel" style="margin-top:8px;opacity:.8">Annulla</button>':''}`);
 }
-function startMenu(){
-  closePick();gid++;ui.menu=true;$('#fx').innerHTML='';document.body.classList.remove('mazzov');ui.tour=null;{const bx=$('#bExit');if(bx)bx.hidden=true;}ui.mode='idle';ui.playResolve=null;ui.targetResolve=null;ui.diceResolve=null;ui.drawResolve=null;document.body.classList.remove('drawwait');document.body.classList.add('inmenu');
-  showModal(`<h2>Spells</h2><p>Difficoltà del computer</p>
+/* le scelte per giocare contro il computer: si aprono dal tasto Gioca Offline */
+function offMenu(){
+  showModal(`<h2 class="mof">Modalità di gioco offline</h2><p class="hint mofh">Contro il computer, anche senza linea.</p><p>Difficoltà del computer</p>
   <div class="seg">${Object.keys(LEVEL_INFO).map(l=>`<button data-l="${l}" class="${ui.level===l?'on':''}">${LEVEL_INFO[l].label}</button>`).join('')}</div>
   <p class="hint">${LEVEL_INFO[ui.level].desc}</p>
-  ${ltdOwn().length?ltdChips():''}
-  ${ui.ltdU?'':`${ltdOwn().length?'':`<p>${IC('lock')}Colori limitati dei creatori</p><p class="hint">Rosso, Verde e Blu con le illustrazioni speciali. </p>`}<p class="tvh">Per sbloccar${ltdOwn().length?'e anche le altre':'le'} vinci uno di questi tornei</p><div class="tvs"><button type="button" data-tv="32">${IC('trophy')}<span><b>Torneo da 32</b><small>5 scontri, computer Difficile</small></span></button><button type="button" data-tv="64">${IC('trophy')}<span><b>Torneo da 64</b><small>6 scontri, computer Difficile</small></span></button></div><p class="hint">Oppure inserisci il codice che trovi nel mazzo di carte vero.</p>
-  <div class="pbox"><input id="cdIn" type="text" maxlength="20" autocapitalize="characters" placeholder="Codice del mazzo"><button id="cdGo" type="button" class="cdb">Sblocca</button></div><p class="hint" id="cdMsg"></p>`}
-  <div id="mAnch"></div>
   <p>Modalità</p>
   <div class="seg"><button data-tm="0" class="${ui.teams?'':'on'}">Tutti contro tutti</button><button data-tm="1" class="${ui.teams?'on':''}">A squadre</button></div>
   <p class="hint">${ui.teams?'Squadre da 2, solo con 4 o 6 giocatori: il compagno ti siede di fronte. Se uno dei due completa, vince la squadra. Con 2, 3 o 5 giocatori si gioca ognuno per sé.':'Ognuno per sé: vince il primo che completa.'}</p>
   <p>Quanti giocatori?</p>
   <div class="choices">${[2,3,4,5,6].map(n=>`<button data-n="${n}">${n} giocatori<small>${ui.teams&&n===4?'2 contro 2':ui.teams&&n===6?'2 contro 2 contro 2':n-1+' '+(n===2?'avversario':'avversari')}</small></button>`).join('')}</div>
-  ${loadSave()?`<button class="big" data-resume="1" style="margin-top:10px">${IC('play')}Riprendi la partita</button>`:''}
-  ${loadTour()?`<button class="big" id="tResume" style="margin-top:10px">${IC('play')}Riprendi il torneo</button>`:''}
-  <button class="big" id="tOpen" style="margin-top:10px">${IC('trophy')}Torneo</button>
+  <button class="big" id="tBack" style="margin-top:8px">Indietro</button>`);
+}
+function startMenu(){
+  closePick();gid++;ui.menu=true;$('#fx').innerHTML='';document.body.classList.remove('mazzov');ui.tour=null;{const bx=$('#bExit');if(bx)bx.hidden=true;}ui.mode='idle';ui.playResolve=null;ui.targetResolve=null;ui.diceResolve=null;ui.drawResolve=null;document.body.classList.remove('drawwait');document.body.classList.add('inmenu');
+  showModal(`${(s=>s&&!(s.tourGame&&loadTour()))(loadSave())?`<button class="big" data-resume="1" style="margin:0 0 14px">${IC('play')}Riprendi la partita</button>`:''}
+  ${loadTour()?`<button class="big" id="tResume" style="margin:0 0 14px">${IC('play')}Riprendi il torneo</button>`:''}
+  <button class="big" id="offOpen" type="button" style="margin:0 0 4px">${IC('play')}Gioca Offline</button>
+  <button class="big" id="tOpen" type="button" style="margin:8px 0 4px">${IC('trophy')}Torneo Offline</button><p class="hint">Contro il computer, anche senza linea.</p>
+  <div id="mAnch"></div>
+  <div id="mLtd">${daScegliere()?`<button class="big" id="lpOpen" type="button" style="margin:0 0 14px">${IC('unlock')}Scegli la tua carta</button>`:''}${ltdOwn().length?ltdChips():''}
+  ${ui.ltdU?'':`${ltdOwn().length?'':`<p>${IC('lock')}Colori limitati dei creatori</p><p class="hint">Rosso, Verde e Blu con le illustrazioni speciali. </p>`}<p class="tvh">Per sbloccar${ltdOwn().length?'e anche le altre':'le'} vinci uno di questi tornei</p><div class="tvs"><button type="button" data-tv="32">${IC('trophy')}<span><b>Torneo da 32</b><small>5 scontri a Difficile: una carta a scelta</small></span></button><button type="button" data-tv="64">${IC('trophy')}<span><b>Torneo da 64</b><small>6 scontri a Difficile: tutte e tre</small></span></button></div><p class="hint">Oppure inserisci il codice che trovi nel mazzo di carte vero.</p>
+  <div class="pbox"><input id="cdIn" type="text" maxlength="20" autocapitalize="characters" placeholder="Codice del mazzo"><button id="cdGo" type="button" class="cdb">Sblocca</button></div><p class="hint" id="cdMsg"></p>`}</div>
   <button class="big" id="svOpen" style="margin-top:8px">${IC('save')}Salvataggio e dati</button>
   <div class="cpm">${COPY.lungo.replace('realizzato da ','realizzato da<br>')}</div>`);
 }
@@ -2138,7 +2149,17 @@ function tourCup(name,cb){
 }
 const UNLOCK_CODE='SPELLS'; // codice provvisorio: per cambiarlo basta modificare questa riga
 function codeOk(v){return (v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===UNLOCK_CODE;}
-function afterCup(first,show){if(first)unlockAnim(show);else show();}
+function afterCup(first,show){if(first==='una')scegliCarta(show);else if(first)unlockAnim(show);else show();}
+/* torneo da 32 vinto: una carta a scelta. Se si chiude prima di scegliere, il tasto resta nel menu */
+function scegliCarta(cb){
+  const man=ltdMancano();if(!man.length){LS.removeItem('spells_ltd_pick');cb();return;}let sc='';
+  const o=document.createElement('div');o.id='lpk';o.setAttribute('role','dialog');o.setAttribute('aria-label','Scegli la tua carta');
+  o.innerHTML=`<div class="lpt">Scegli la tua carta</div><p>Hai vinto il torneo da 32: una di queste è tua per sempre.</p><div class="lpr">${LC.map(c=>`<button type="button" data-lp="${c}" ${man.includes(c)?'':'disabled'} aria-pressed="false"><span style="background-image:url('img/sp_${c}.jpg')"></span><b>${INFO[c].name}</b><small>${man.includes(c)?'':'ce l’hai già'}</small></button>`).join('')}</div><button class="big" id="lpOk" type="button" disabled>Tocca una carta</button>`;
+  document.body.appendChild(o);SFX.modal();
+  o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-lp]');
+    if(b&&!b.disabled){sc=b.dataset.lp;SFX.tap();o.querySelectorAll('[data-lp]').forEach(x=>{const y=x===b;x.classList.toggle('on',y);x.setAttribute('aria-pressed',y);});const k=o.querySelector('#lpOk');k.disabled=false;k.textContent='Prendo il Mago '+INFO[sc].name;return;}
+    if(e.target.closest('#lpOk')&&sc){const c=sc;sc='';const v=[...new Set([...ltdVinte(),c])];LS.setItem('spells_ltd_own',JSON.stringify(v));LS.removeItem('spells_ltd_pick');ui.ltdS[c]=true;if(ltdOwn().length===LC.length){ui.ltdU=true;LS.setItem('spells_ltd_unlocked','1');}applyLtd();SFX.unlock(0);SFX.confirm();o.classList.add('out');setTimeout(()=>{o.remove();cb();},450);}});
+}
 function unlockAnim(cb){
   const cs=[['rosso','Rosso'],['verde','Verde'],['blu','Blu']];
   const o=document.createElement('div');o.id='unl';
@@ -2173,7 +2194,8 @@ const RN={2:'Finale',4:'Semifinale',8:'Quarti di finale',16:'Ottavi di finale',3
 function rname(T){return RN[T.cur.length]||'Turno';}
 function saveTour(){try{if(ui.tour){const T={...ui.tour};delete T.pairs;LS.setItem('spells_tour_v1',JSON.stringify(T));}else LS.removeItem('spells_tour_v1');}catch(_){}}
 function loadTour(){try{const T=JSON.parse(LS.getItem('spells_tour_v1')||'null');if(T&&T.type==='elim'&&Array.isArray(T.cur)&&T.cur.length>=2&&Array.isArray(T.names)){if(!Array.isArray(T.hist))T.hist=[T.cur.slice()];return T;}}catch(_){}return null;}
-function clearTour(){try{LS.removeItem('spells_tour_v1');}catch(_){}}
+const sfidaTour=T=>{try{const s=JSON.parse(LS.getItem('spells_tour_g')||'null');return s&&s.G&&!s.G.over&&s.r===T.round&&s.o===oppOf(T)&&s.n===T.names[s.o]?s.G:null;}catch(_){return null;}}; // la sfida lasciata a metà
+function clearTour(){try{LS.removeItem('spells_tour_g');LS.removeItem('spells_tour_v1');}catch(_){}}
 function pairsOf(T){const p=[];for(let i=0;i<T.cur.length;i+=2)p.push([T.cur[i],T.cur[i+1]]);return p;}
 function oppOf(T){const p=pairsOf(T).find(([a,b])=>a===0||b===0);return p[0]===0?p[1]:p[0];}
 const NS=46;
@@ -2255,27 +2277,30 @@ function tourSetup(){
   <p class="hint">Eliminazione diretta, una sola sfida 1 contro 1 per turno, come gli ottavi di Champions: chi perde esce, chi vince sale verso la coppa.</p>
   <p>Partecipanti (turni: ${Math.log2(c.s)})</p>
   <div class="seg">${[8,16,32,64].map(v=>`<button data-ts="${v}" class="${c.s===v?'on':''}">${v}${v>=32?' '+IC('unlock'):''}</button>`).join('')}</div>
-  ${big?`<p class="hint">Il computer gioca sempre in <b>Difficile</b>. ${ui.ltdU?'':IC('unlock')+' Vincendo questo torneo sblocchi le carte dei creatori.'}</p>`
+  ${big?`<p class="hint">Il computer gioca sempre in <b>Difficile</b>. ${ui.ltdU?'':IC('unlock')+(c.s===64?' Se lo vinci sblocchi tutte e tre le carte dei creatori.':' Se lo vinci scegli una carta dei creatori da sbloccare.')}</p>`
   :`<p>Difficoltà</p><div class="seg">${['facile','medio','difficile'].map(l=>`<button data-tl="${l}" class="${c.lv===l?'on':''}">${LEVEL_INFO[l].label}</button>`).join('')}</div>
-  <p class="hint">${ui.ltdU?'':'Questo torneo non sblocca le carte dei creatori: serve un torneo da 32 o 64 (oppure il codice del mazzo).'}</p>`}
+  <p class="hint">${ui.ltdU?'':'Questo torneo non sblocca le carte dei creatori: serve un torneo da 32 (una a scelta) o da 64 (tutte e tre), oppure il codice del mazzo.'}</p>`}
   <button class="big" id="tStart">Inizia il torneo</button><button class="big" id="tBack" style="margin-top:8px">Indietro</button>`);
 }
 function tourStart(){
   const c=ui.tcfg;
   const names=[myName(),...pickBots(c.s-1)];
   ui.tour={type:'elim',names,cur:shuffle(names.map((_,i)=>i)),round:0,size:c.s,hist:[],level:c.s>=32?'difficile':(c.lv||'difficile')};
-  ui.tour.hist=[ui.tour.cur.slice()];saveTour();tourIntro();
+  if(ui.torP){ui.tour.pt=ui.torP;ui.torP=null;}
+  LS.removeItem('spells_tour_g');ui.tour.hist=[ui.tour.cur.slice()];saveTour();tourIntro();
 }
 function tourIntro(){
   const T=ui.tour;T.pairs=pairsOf(T);const opp=oppOf(T);
-  tourScreen(T,{from:T.round,to:T.round,title:rname(T),sub:T.round===0?'Comincia la scalata verso la Coppa del Mago!':'Sali verso la Coppa del Mago!',text:`Tu contro <b>${T.names[opp]}</b>`,btn:['tGo','Gioca la tua sfida']});
+  tourScreen(T,{from:T.round,to:T.round,title:rname(T),sub:T.round===0?'Comincia la scalata verso la Coppa del Mago!':'Sali verso la Coppa del Mago!',text:`Tu contro <b>${T.names[opp]}</b>`,btn:['tGo',sfidaTour(T)?'Riprendi la tua sfida':'Gioca la tua sfida']});
 }
 function tourGo(){
-  const T=ui.tour;hideModal();rmBr();T.pairs=pairsOf(T);const opp=oppOf(T);
+  const T=ui.tour;hideModal();rmBr();T.pairs=pairsOf(T);const opp=oppOf(T),me=sfidaTour(T);if(me){resumeGame(me);return;}
   startGame(2,{names:[T.names[0],T.names[opp]],tour:true,level:T.level||'difficile'});
 }
-function tourWin(){ui.ltdU=true;LC.forEach(c=>{if(ui.crC!==c)ui.ltdS[c]=ui.ltdS[c]||false;});try{LS.setItem('spells_ltd_unlocked','1');}catch(_){}}
+function tourWin(){ui.ltdU=true;LS.removeItem('spells_ltd_pick');LC.forEach(c=>{if(ui.crC!==c)ui.ltdS[c]=ui.ltdS[c]||false;});try{LS.setItem('spells_ltd_unlocked','1');}catch(_){}}
+let tourVinta=(T,n)=>'',tourTot=(T,n)=>'';
 function tourAfter(){
+  LS.removeItem('spells_tour_g');
   const T=ui.tour;if(!T||!G)return;
   T.pairs=pairsOf(T);const lv=T.level||'difficile',opp=oppOf(T),R=Math.log2(T.size),r=T.round;
   const win2=(a,b)=>simGame([T.names[a],T.names[b]],lv)===0?a:b;
@@ -2284,13 +2309,13 @@ function tourAfter(){
     const next=T.pairs.map(([a,b])=>(a===0||b===0)?0:win2(a,b));
     const hist=[...H0,next];
     if(next.length===1){
-      const qual=T.size>=32,first=qual&&!ui.ltdU;if(qual)tourWin();
-      const hint=(!qual&&!ui.ltdU)?'<p>Per sbloccare le carte dei creatori vinci un torneo da 32 o 64 partecipanti.</p>':'';
-      tourScreen(T,{hist,from:r,to:R,title:'Finale vinta!',text:`Hai battuto <b>${T.names[opp]}</b>`});SFX.win();
+      const qual=T.size>=32,first=!qual||ui.ltdU?false:T.size===64?'tutte':'una';if(first==='tutte')tourWin();else if(first)LS.setItem('spells_ltd_pick','1');
+      const hint=(!qual&&!ui.ltdU)?'<p>Per sbloccare le carte dei creatori vinci un torneo da 32 (una a scelta) o da 64 (tutte e tre).</p>':'';
+      tourScreen(T,{hist,from:r,to:R,title:'Finale vinta!',text:`Hai battuto <b>${T.names[opp]}</b>${tourVinta(T,r+1)}`});SFX.win();
       const me=T.names[0],oppN=T.names[opp];clearTour();ui.tour=null;
-      setTimeout(()=>tourCup(me,()=>{rmBr();afterCup(first,()=>showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>Hai vinto il torneo!</h2><p>Hai battuto in finale <b>${oppN}</b>.</p>${hint}${first?'<p><b>'+IC('unlock')+' Sbloccate le carte dei creatori!</b> Le trovi nel menu.</p>':''}<button class="big" id="again">Menu</button></div>`));}),3200);
+      setTimeout(()=>tourCup(me,()=>{rmBr();afterCup(first,()=>showModal(`<div class="win"><svg class="trophy" viewBox="0 0 100 100"><use href="#star"/></svg><h2>Hai vinto il torneo!</h2><p>Hai battuto in finale <b>${oppN}</b>.</p>${tourTot(T,R)}${hint}${first?'<p><b>'+IC('unlock')+(first==='una'?' La tua carta è sbloccata!</b> La trovi nel menu.</p>':' Sbloccate le carte dei creatori!</b> Le trovi nel menu.</p>'):''}<button class="big" id="again">Menu</button></div>`));}),3200);
     }else{
-      tourScreen(T,{hist,from:r,to:r+1,title:rname(T)+': vinta!',text:`Hai battuto <b>${T.names[opp]}</b>`,btn:['tNext','Avanti']});SFX.win();
+      tourScreen(T,{hist,from:r,to:r+1,title:rname(T)+': vinta!',text:`Hai battuto <b>${T.names[opp]}</b>${tourVinta(T,r+1)}`,btn:['tNext','Avanti']});SFX.win();
       T.hist=hist;T.cur=next;T.round++;saveTour();
     }
   }else{
@@ -2300,7 +2325,7 @@ function tourAfter(){
     const champ=T.names[cur[0]];
     tourScreen(T,{hist,from:r,to:r,mode:'fall',title:'Eliminato',text:`Sconfitto da <b>${T.names[opp]}</b> (${rn.toLowerCase()})`});SFX.lose();
     clearTour();ui.tour=null;
-    setTimeout(()=>tourCup(champ,()=>{rmBr();showModal(`<h2>Torneo finito</h2><p>Sei uscito: ${rn.toLowerCase()}.</p><p>Il torneo lo vince <b>${champ}</b>.</p><button class="big" id="again">Menu</button>`);}),3600);
+    setTimeout(()=>tourCup(champ,()=>{rmBr();showModal(`<h2>Torneo finito</h2><p>Sei uscito: ${rn.toLowerCase()}.</p><p>Il torneo lo vince <b>${champ}</b>.</p>${tourTot(T,r)}<button class="big" id="again">Menu</button>`);}),3600);
   }
 }
 function tourNext(){hideModal();rmBr();tourIntro();}
@@ -2308,7 +2333,7 @@ function exitAsk(){
   if($('#xconf'))return;
   const tg=!!(G&&G.tourGame&&ui.tour);
   const o=document.createElement('div');o.id='xconf';
-  o.innerHTML=`<div class="xp"><h2>Esci dallo scontro?</h2><p>${tg?'Il torneo resta salvato: potrai riprenderlo dal menu (questa sfida ricomincia da capo).':'La partita resta salvata: potrai riprenderla dal menu.'}</p><div class="choices"><button id="xSave">Esci e salva</button>${tg?'<button id="xAb">Abbandona il torneo</button>':'<button id="xNo2">Esci senza salvare</button>'}<button id="xBack" class="ghost">Continua a giocare</button></div></div>`;
+  o.innerHTML=`<div class="xp"><h2>Esci dallo scontro?</h2><p>${tg?'Il torneo resta salvato: potrai riprenderlo dal menu quando vuoi, da dove sei rimasto.':'La partita resta salvata: potrai riprenderla dal menu.'}</p><div class="choices"><button id="xSave">Esci e salva</button>${tg?'<button id="xAb">Abbandona il torneo</button>':'<button id="xNo2">Esci senza salvare</button>'}<button id="xBack" class="ghost">Continua a giocare</button></div></div>`;
   document.body.appendChild(o);SFX.modal();
 }
 Object.defineProperty(LEVEL_INFO,'immenso',{value:{label:'Online',desc:''},enumerable:false});
@@ -2326,7 +2351,7 @@ function saveMenu(){
   <div class="tlist" style="max-height:none">
    <div class="tm"><span>Giocatore</span><span>${myName()}</span></div>
    <div class="tm"><span>Dove si salva</span><span>${LS.stato()==='ok'?'sul tuo account':LS.stato()==='attesa'?'collegamento…':'solo su questo telefono'}</span></div>
-   <div class="tm"><span>Carte dei creatori</span><span>${ui.ltdU?IC('unlock')+' sbloccate':ltdOwn().length?IC('unlock')+' 1 su 3':IC('lock')+' bloccate'}</span></div>
+   <div class="tm"><span>Carte dei creatori</span><span>${ui.ltdU?IC('unlock')+' sbloccate':ltdOwn().length?IC('unlock')+' '+ltdOwn().length+' su 3':IC('lock')+' bloccate'}</span></div>
    <div class="tm"><span>Torneo in corso</span><span>${tr?rname(tr):'nessuno'}</span></div>
    <div class="tm"><span>Partita in corso</span><span>${g?'sì':'no'}</span></div>
   </div>
@@ -2364,7 +2389,7 @@ async function startGame(n,opts){
   loop(my);
 }
 const SAVE_KEY='spells_save_v1';
-function saveGame(){try{if(G&&!G.over)LS.setItem(SAVE_KEY,JSON.stringify({G,t:Date.now()}));else LS.removeItem(SAVE_KEY);}catch(e){}}
+function saveGame(){try{if(G&&!G.over&&G.tourGame&&ui.tour)LS.setItem('spells_tour_g',JSON.stringify({G,r:ui.tour.round,o:oppOf(ui.tour),n:ui.tour.names[oppOf(ui.tour)]}));if(G&&!G.over)LS.setItem(SAVE_KEY,JSON.stringify({G,t:Date.now()}));else LS.removeItem(SAVE_KEY);}catch(e){}}
 function clearSave(){try{LS.removeItem(SAVE_KEY);}catch(e){}}
 function loadSave(){
   try{const r=JSON.parse(LS.getItem(SAVE_KEY)||'null');
@@ -2627,7 +2652,7 @@ document.addEventListener('click',e=>{
   const lt=t.closest('[data-lc]');
   if(lt&&ltdOwn().includes(lt.dataset.lc)){const c=lt.dataset.lc;ui.ltdS[c]=!ui.ltdS[c];applyLtd();SFX.tap();const y=$('.panel').scrollTop;startMenu();const q=$('.panel');if(q)q.scrollTop=y;return;}
   const lb=t.closest('[data-l]');
-  if(lb){ui.level=lb.dataset.l;try{LS.setItem('spells_level',ui.level);}catch(_){}SFX.level(ui.level);startMenu();return;}
+  if(lb){ui.level=lb.dataset.l;try{LS.setItem('spells_level',ui.level);}catch(_){}SFX.level(ui.level);offMenu();return;}
   const gb=t.closest('[data-gen]');
   if(gb){try{LS.setItem('spells_gender',gb.dataset.gen);}catch(_){}SFX.level(ui.level);{const pn=$('#pName');if(pn)ui.pnTmp=pn.value;}profileScreen(ui.pedit);return;}
   if(t.closest('#pRules')){SFX.modal();openRules('regolamento');return;}
@@ -2664,8 +2689,10 @@ document.addEventListener('click',e=>{
     else{SFX.back();if(m)m.textContent='Codice non valido. Controlla di averlo scritto bene.';}
     return;
   }
-  {const v=t.closest('[data-tv]');if(v){SFX.tap();ui.tcfg.s=+v.dataset.tv;tourSetup();return;}}
-  if(t.closest('#tOpen')){SFX.tap();tourSetup();return;}
+  {const v=t.closest('[data-tv]');if(v){SFX.tap();ui.tcfg.s=+v.dataset.tv;ui.daOff=0;tourSetup();return;}}
+  if(t.closest('#lpOpen')){SFX.tap();scegliCarta(()=>startMenu());return;}
+  if(t.closest('#offOpen')){SFX.tap();ui.daOff=0;offMenu();return;}
+  if(t.closest('#tOpen')){SFX.tap();ui.daOff=0;tourSetup();return;}
   const tl=t.closest('[data-tl]');
   if(tl){ui.tcfg.lv=tl.dataset.tl;SFX.level(ui.tcfg.lv);tourSetup();return;}
   if(t.closest('#tResume')){const T=loadTour();if(T){SFX.start();ui.tour=T;tourIntro();}return;}
@@ -2675,12 +2702,12 @@ document.addEventListener('click',e=>{
   if(t.closest('#svLoad')){const m=$('#svMsg');if(svImport(($('#svIn')||{}).value)){SFX.confirm();if(m)m.textContent='Caricato! Riavvio…';LS.flush().finally(()=>setTimeout(()=>location.reload(),700));}else{SFX.back();if(m)m.textContent='Codice non valido.';}return;}
   const ts=t.closest('[data-ts]');
   if(ts){ui.tcfg.s=+ts.dataset.ts;SFX.tap();tourSetup();return;}
-  if(t.closest('#tBack')){SFX.back();startMenu();return;}
+  if(t.closest('#tBack')){SFX.back();if(ui.daOff&&t.closest('#modal').querySelector('#tStart')){ui.daOff=0;offMenu();}else startMenu();return;}
   if(t.closest('#tStart')){SFX.start();tourStart();return;}
   if(t.closest('#tGo')){SFX.start();tourGo();return;}
   if(t.closest('#tNext')){SFX.tap();tourNext();return;}
   const tmb=t.closest('[data-tm]');
-  if(tmb){ui.teams=tmb.dataset.tm==='1';try{LS.setItem('spells_teams',ui.teams?'1':'0');}catch(_){}SFX.level(ui.level);startMenu();return;}
+  if(tmb){ui.teams=tmb.dataset.tm==='1';try{LS.setItem('spells_teams',ui.teams?'1':'0');}catch(_){}SFX.level(ui.level);offMenu();return;}
   const nb=t.closest('[data-n]');
   if(nb){SFX.start();startGame(+nb.dataset.n);return;}
   if(t.closest('#bExit')&&G&&!G.over){SFX.tap();exitAsk();return;}
@@ -2801,7 +2828,7 @@ document.getElementById('copy').innerHTML=`<span class="cl">${COPY.lungo}</span>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="config.js?d872ff6ff7"></script>
-<script src="online.js?d872ff6ff7"></script>
+<script src="config.js?9692517f65"></script>
+<script src="online.js?9692517f65"></script>
 </body>
 </html>
