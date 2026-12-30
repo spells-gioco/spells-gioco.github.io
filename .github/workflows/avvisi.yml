@@ -1,0 +1,30 @@
+name: Avvisi messaggi
+on:
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: 'Manda un avviso di prova'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: avvisi
+jobs:
+  avvisa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: Controlla i messaggi
+        env:
+          CHIAVE: ${{ secrets.AVVISI_CHIAVE }}
+          PROVA: ${{ inputs.prova }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$CHIAVE" ]; then echo "Avvisi non ancora attivi"; exit 0; fi
+          export ULTIMO=$(gh run list -R "$GITHUB_REPOSITORY" --workflow avvisi.yml --status success -L 1 --json startedAt --jq '.[0].startedAt')
+          cd .github && npm i --no-save --ignore-scripts --silent web-push@3.6.7 && node avvisi.mjs

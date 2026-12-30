@@ -1,0 +1,11 @@
+{
+  "name": "spells-avvisi",
+  "main": "avvisi-worker/avvisi-worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "keep_vars": true,
+  "vars": {
+    "DB": "https://spells-gioco-default-rtdb.europe-west1.firebasedatabase.app",
+    "ORIGINE": "https://spells-gioco.github.io"
+  }
+}
